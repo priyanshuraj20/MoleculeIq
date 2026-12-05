@@ -51,10 +51,11 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Check auth status on mount
+  // Check auth status once on mount (prevents race condition right after loginWithGoogle)
   useEffect(() => {
-    fetchCurrentUser(token);
-  }, [fetchCurrentUser, token]);
+    const initialToken = localStorage.getItem('access_token');
+    fetchCurrentUser(initialToken);
+  }, [fetchCurrentUser]);
 
   // Google Login exchange handler (waits gracefully if backend is cold-starting)
   const loginWithGoogle = async (credential) => {

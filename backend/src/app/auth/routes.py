@@ -6,6 +6,7 @@ FastAPI router for Google OAuth authentication, JWT issuance, HttpOnly cookie ma
 
 import logging
 from fastapi import APIRouter, Response, Depends, status
+from app.core.config import settings
 from app.auth.schemas import GoogleAuthRequest, TokenResponse, UserResponse
 from app.auth.service import AuthService
 from app.auth.jwt import create_access_token
@@ -40,12 +41,13 @@ async def login_with_google(payload: GoogleAuthRequest, response: Response):
     }
     access_token = create_access_token(data=token_data)
 
+    is_prod = settings.APP_ENV.lower() == "production"
     response.set_cookie(
         key="access_token",
         value=access_token,
         httponly=True,
-        samesite="lax",
-        secure=False,
+        samesite="none" if is_prod else "lax",
+        secure=is_prod,
         max_age=604800,
         path="/",
     )
@@ -92,5 +94,11 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 )
 async def logout(response: Response):
     """Log out user by deleting the HttpOnly access_token cookie."""
-    response.delete_cookie(key="access_token", path="/")
+    is_prod = settings.APP_ENV.lower() == "production"
+    response.delete_cookie(
+        key="access_token",
+        path="/",
+        samesite="none" if is_prod else "lax",
+        secure=is_prod,
+    )
     return {"message": "Logged out successfully"}

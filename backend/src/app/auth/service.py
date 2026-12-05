@@ -34,7 +34,8 @@ class AuthService:
             payload = id_token.verify_oauth2_token(
                 credential,
                 transport,
-                audience=audience
+                audience=audience,
+                clock_skew_in_seconds=10,
             )
 
             google_id = payload.get("sub")
@@ -84,7 +85,8 @@ class AuthService:
             user = self.user_repo.get_by_email(email)
 
         if user:
-            updated_user = self.user_repo.update_last_login(user["google_id"])
+            lookup_key = user.get("google_id") or google_id
+            updated_user = self.user_repo.update_last_login(lookup_key)
             return updated_user or user
         else:
             new_user = self.user_repo.create_user(

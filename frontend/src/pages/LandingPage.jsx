@@ -9,6 +9,7 @@ const EXAMPLE_MOLECULES = ['Metformin', 'Ibuprofen', 'Pembrolizumab', 'Semagluti
 
 export default function LandingPage() {
   const [query, setQuery] = useState('');
+  const [authHint, setAuthHint] = useState(false);
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
@@ -21,6 +22,10 @@ export default function LandingPage() {
   };
 
   const handlePickExample = (mol) => {
+    if (!isAuthenticated) {
+      setAuthHint(true);
+      return;
+    }
     navigate(`/research?q=${encodeURIComponent(mol)}`);
   };
 
@@ -66,6 +71,11 @@ export default function LandingPage() {
             <div className="flex justify-center pt-1">
               <GoogleLoginButton />
             </div>
+            {authHint && (
+              <p className="text-xs font-medium text-amber-600">
+                Please sign in with Google first to run molecule research.
+              </p>
+            )}
           </div>
         ) : (
           /* Search Bar for authenticated users */

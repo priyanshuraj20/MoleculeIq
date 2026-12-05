@@ -27,4 +27,4 @@ class ExecutiveReport:
     risks:                  str  # 7. Key Strategic Risks
     recommendation:         str  # 8. Investment Recommendation
     generated_at:           str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
-    model_name:             str = "gemini-2.5-flash"
+    model_name:             str = "gemini-flash-lite-latest"

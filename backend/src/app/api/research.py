@@ -170,6 +170,12 @@ async def execute_molecule_comparison(payload: ComparisonRequest, current_user: 
     """
     Dedicated endpoint for comparing two molecules side-by-side.
     """
+    from app.services.synonym_service import is_non_pharmaceutical
+    for mol in (payload.molecule_a, payload.molecule_b):
+        is_invalid, error_msg = is_non_pharmaceutical(mol)
+        if is_invalid:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg)
+
     from app.services.comparison_service import ComparisonService
     comp_service = ComparisonService()
     comp_report = await comp_service.compare(payload.molecule_a, payload.molecule_b)
