@@ -110,10 +110,10 @@ class PatentRepository:
                         "jurisdiction": jur,
                         "filing_date": None,
                         "expiry_date": None,
-                        "status": "Active",
+                        "status": "Expiry Unverified",
                         "patent_type": "Registered Patent / Formulation",
                         "assignee": "PubChem / WIPO Registry",
-                        "fto_status": "Review Filing Scope",
+                        "fto_status": "Unverified — Legal Status Unknown",
                         "data_source": "PubChem Patents (WIPO / USPTO)",
                     })
                 return rows

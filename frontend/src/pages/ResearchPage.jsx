@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   Circle,
   GitBranch,
-  Scale,
   Download,
   FileCode,
   ExternalLink,
@@ -33,7 +32,6 @@ import ExecutivePreview          from '../components/dashboard/ExecutivePreview'
 import AgentOrchestratorView     from '../components/AgentOrchestratorView';
 import { downloadPdfReport }     from '../services/pdfService';
 import MoleculeIQLogo            from '../components/MoleculeIQLogo';
-import ComparisonView            from '../components/ComparisonView';
 import ResearchConfidenceCard    from '../components/ResearchConfidenceCard';
 import ScoreBreakdownCard        from '../components/ScoreBreakdownCard';
 import ResearchTimeline          from '../components/ResearchTimeline';
@@ -42,26 +40,6 @@ import MedicineSuggestionsTab    from '../components/dashboard/MedicineSuggestio
 
 const EXAMPLES = ['Metformin', 'Ibuprofen', 'Pembrolizumab', 'Semaglutide'];
 
-const EVENT_ORDER = [
-  'research_started',
-  'clinical_started',   'clinical_completed',
-  'literature_started', 'literature_completed',
-  'market_started',     'market_completed',
-  'patent_started',     'patent_completed',
-  'repurposing_started','repurposing_completed',
-  'aggregation_completed',
-  'scoring_completed',
-  'research_completed',
-];
-
-function isEventAtOrPast(targetEvent, currentEvent, isSuccess) {
-  if (isSuccess) return true;
-  const targetIdx  = EVENT_ORDER.indexOf(targetEvent);
-  const currentIdx = EVENT_ORDER.indexOf(currentEvent);
-  if (targetIdx === -1 || currentIdx === -1) return false;
-  return currentIdx >= targetIdx;
-}
-
 function formatMarketSize(usdMn) {
   if (usdMn == null) return '—';
   if (usdMn >= 1000) return `$${(usdMn / 1000).toFixed(1)}B`;
@@ -69,7 +47,7 @@ function formatMarketSize(usdMn) {
 }
 
 function deriveOverviewCards(data) {
-  if (!data || data.mode === 'comparison' || !data.metadata) return IDLE_CARDS;
+  if (!data || !data.metadata) return IDLE_CARDS;
   const meta = data.metadata;
   const provMap = meta.provenance_by_domain || {};
 
@@ -130,7 +108,7 @@ function deriveOverviewCards(data) {
 }
 
 function deriveExecutiveSections(data) {
-  if (!data || data.mode === 'comparison' || !data.metadata) return [];
+  if (!data || !data.metadata) return [];
   const meta  = data.metadata;
   const mol   = data.molecule_name;
   const score = data.score;
@@ -245,7 +223,6 @@ export default function ResearchPage() {
   const [activeQuery, setActiveQuery] = useState(initialQuery);
   const [activeTab,   setActiveTab]   = useState(initialTab);
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
-  const [comparatorDrug,   setComparatorDrug]   = useState('');
   const [copiedNctId,      setCopiedNctId]      = useState(null);
 
   const handleCopyNct = (nctId) => {
@@ -255,15 +232,8 @@ export default function ResearchPage() {
     setTimeout(() => setCopiedNctId(null), 2000);
   };
 
-  const { status, statusMessage, lastEvent, data, errorMessage, runResearch, reset } = useResearch();
+  const { status, statusMessage, lastEvent, completedEvents, data, errorMessage, runResearch } = useResearch();
   const resultsRef = useRef(null);
-
-  const handleResetSearch = () => {
-    if (reset) reset();
-    setActiveQuery('');
-    setInputVal('');
-    setSearchParams({});
-  };
 
   const handleTabChange = (newTab) => {
     setActiveTab(newTab);
@@ -301,7 +271,7 @@ export default function ResearchPage() {
 
   useEffect(() => {
     if (status === 'success' || status === 'error') {
-      resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [status]);
 
@@ -310,11 +280,18 @@ export default function ResearchPage() {
   const isError   = status === 'error';
   const isIdle    = status === 'idle' && !activeQuery;
 
-  const isClinicalDone   = isEventAtOrPast('clinical_completed',   lastEvent, isSuccess);
-  const isLiteratureDone = isEventAtOrPast('literature_completed', lastEvent, isSuccess);
-  const isMarketDone     = isEventAtOrPast('market_completed',     lastEvent, isSuccess);
-  const isPatentDone     = isEventAtOrPast('patent_completed',     lastEvent, isSuccess);
-  const isRepurposingDone = isEventAtOrPast('repurposing_completed', lastEvent, isSuccess);
+  const isClinicalDone    = isSuccess || Boolean(completedEvents?.clinical_completed);
+  const isLiteratureDone  = isSuccess || Boolean(completedEvents?.literature_completed);
+  const isMarketDone      = isSuccess || Boolean(completedEvents?.market_completed);
+  const isPatentDone      = isSuccess || Boolean(completedEvents?.patent_completed);
+  const isRepurposingDone = isSuccess || Boolean(completedEvents?.repurposing_completed);
+  const completedAgentCount = [
+    isClinicalDone,
+    isLiteratureDone,
+    isMarketDone,
+    isPatentDone,
+    isRepurposingDone,
+  ].filter(Boolean).length;
 
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
@@ -357,22 +334,22 @@ export default function ResearchPage() {
       className="min-h-[calc(100vh-4rem)] flex flex-col"
       style={{ backgroundColor: 'var(--color-bg)' }}
     >
-      <div className="flex-grow max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-32 space-y-8">
+      <div className="flex-grow max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-24 space-y-5">
 
         {/* ── Idle welcome state ───────────────────────────────────────────── */}
         {isIdle && (
-          <div className="flex flex-col items-center justify-center text-center py-20 space-y-7">
-            <MoleculeIQLogo style={{ height: '135px', width: 'auto', display: 'block' }} />
-            <div className="space-y-2 max-w-lg mx-auto">
+          <div className="flex flex-col items-center justify-center text-center py-14 space-y-5">
+            <MoleculeIQLogo style={{ height: '64px', width: 'auto', display: 'block' }} />
+            <div className="space-y-1.5 max-w-md mx-auto">
               <h2
-                className="text-2xl font-semibold"
-                style={{ color: 'var(--color-text)', letterSpacing: '-0.02em' }}
+                className="text-xl font-semibold"
+                style={{ color: 'var(--color-text)', letterSpacing: '-0.01em' }}
               >
                 Pharmaceutical Research Intelligence
               </h2>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-muted)' }}>
-                Enter a molecule or drug name to generate an executive research report
-                across clinical trials, scientific literature, market data, and patent filings.
+                Enter a molecule or drug name to inspect clinical trials, scientific literature,
+                FDA regulatory signals, patents, and repurposing candidates.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2 pt-1">
@@ -406,22 +383,22 @@ export default function ResearchPage() {
 
             {/* ── Query header ──────────────────────────────────────────────── */}
             <div
-              className="border-b pb-5"
+              className="border-b pb-3"
               style={{ borderColor: 'var(--color-border-light)' }}
             >
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
                   <p
-                    className="text-xs font-medium uppercase tracking-widest mb-1"
+                    className="text-[11px] font-medium uppercase tracking-wider mb-0.5"
                     style={{ color: 'var(--color-text-faint)' }}
                   >
-                    Research Query
+                    Molecule Dossier
                   </p>
                   <h2
-                    className="text-xl font-semibold"
+                    className="text-lg font-semibold"
                     style={{ color: 'var(--color-text)', letterSpacing: '-0.01em' }}
                   >
-                    {activeQuery}
+                    {data?.molecule_name || activeQuery}
                   </h2>
                 </div>
                 {isSuccess && (
@@ -452,24 +429,24 @@ export default function ResearchPage() {
               </div>
             </div>
 
-            {/* ── Pipeline status panel (Only shown during active execution, centered) ── */}
+            {/* ── Pipeline status panel (stable parallel layout, zero blinking) ── */}
             {isLoading && (
-              <div className="flex flex-col items-center justify-center py-10 px-4">
+              <div className="flex flex-col items-center justify-center py-6 px-2">
                 <div
-                  className="bg-white rounded-xl border p-6 max-w-lg w-full space-y-4"
+                  className="bg-white rounded-xl border p-6 max-w-xl w-full space-y-4"
                   style={{ borderColor: 'var(--color-border)', boxShadow: 'var(--shadow-card)' }}
                 >
                   <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--color-border-light)' }}>
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
-                        Multi-Agent LangGraph Pipeline
+                        Parallel Multi-Agent Pipeline
                       </span>
                       <h3 className="text-base font-semibold text-gray-900 mt-0.5">
                         Researching {activeQuery}
                       </h3>
                     </div>
                     <span
-                      className="text-xs font-medium px-2.5 py-1 rounded border flex items-center gap-1.5"
+                      className="text-xs font-semibold px-2.5 py-1 rounded border flex items-center gap-1.5"
                       style={{
                         backgroundColor: '#eff4ff',
                         borderColor: 'var(--color-blue-light)',
@@ -477,46 +454,46 @@ export default function ResearchPage() {
                       }}
                     >
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Streaming SSE
+                      {completedAgentCount} / 5 Agents
                     </span>
+                  </div>
+
+                  {/* Smooth Progress Bar */}
+                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full transition-all duration-300 rounded-full"
+                      style={{
+                        width: `${Math.max(12, Math.round((completedAgentCount / 5) * 100))}%`,
+                        backgroundColor: 'var(--color-blue)',
+                      }}
+                    />
                   </div>
 
                   <div className="divide-y divide-gray-100">
                     <PipelineStep
-                      label="Clinical Trials Analysis (ClinicalTrials.gov v2)"
+                      label="Clinical Trials (ClinicalTrials.gov v2)"
                       done={isClinicalDone}
                       visible={true}
-                      provenance="real"
                     />
                     <PipelineStep
-                      label="Scientific Literature Mining (Europe PMC)"
+                      label="Scientific Literature (Europe PMC)"
                       done={isLiteratureDone}
-                      visible={isClinicalDone || isLiteratureDone}
-                      provenance="real"
+                      visible={true}
                     />
                     <PipelineStep
-                      label="Market Intelligence Analysis"
+                      label="Regulatory Market Signals (openFDA)"
                       done={isMarketDone}
-                      visible={isLiteratureDone || isMarketDone}
-                      provenance={data?.market?.provenance || "simulated"}
+                      visible={true}
                     />
                     <PipelineStep
-                      label="Patent Landscape Registry"
+                      label="Patent Registry (PubChem / WIPO)"
                       done={isPatentDone}
-                      visible={isMarketDone || isPatentDone}
-                      provenance={data?.patent?.provenance || "simulated"}
+                      visible={true}
                     />
                     <PipelineStep
-                      label="Drug Repurposing Discovery (Open Targets + ChEMBL)"
+                      label="Drug Repurposing (Open Targets + ChEMBL)"
                       done={isRepurposingDone}
-                      visible={isPatentDone || isRepurposingDone}
-                      provenance="real"
-                    />
-                    <PipelineStep
-                      label="Deterministic Opportunity Synthesis &amp; Scoring"
-                      done={isSuccess}
-                      visible={isRepurposingDone || isSuccess}
-                      provenance="real"
+                      visible={true}
                     />
                   </div>
 
@@ -569,10 +546,22 @@ export default function ResearchPage() {
             {/* ── Research results ─────────────────────────────────────────── */}
             {isSuccess && (
               <div ref={resultsRef} className="space-y-6">
-
-                {data?.mode === 'comparison' || data?.data?.molecule_a_name ? (
-                  <ComparisonView comparisonData={data?.data || data} onReset={handleResetSearch} />
-                ) : (
+                {(data?.errors?.length > 0 || data?.warnings?.length > 0) && (
+                  <div
+                    className="border rounded-lg p-3.5 text-xs space-y-1"
+                    style={{ backgroundColor: '#fffbeb', borderColor: '#fde68a', color: '#92400e' }}
+                  >
+                    <div className="flex items-center gap-1.5 font-semibold">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>Partial Agent Notice</span>
+                    </div>
+                    <ul className="list-disc pl-5 space-y-0.5">
+                      {[...(data?.errors || []), ...(data?.warnings || [])].map((msg, idx) => (
+                        <li key={idx}>{msg}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                   <>
                     {/* ── Tab Navigation Bar ───────────────────────────────────────── */}
                     <div
@@ -607,10 +596,7 @@ export default function ResearchPage() {
                         }}
                       >
                         <GitBranch className="w-3.5 h-3.5" />
-                        <span>Agent Orchestration</span>
-                        <span className="text-[10px] font-mono px-1 rounded bg-blue-100 text-blue-800">
-                          DAG
-                        </span>
+                        <span>Pipeline</span>
                       </button>
 
                       <button
@@ -653,22 +639,6 @@ export default function ResearchPage() {
                         }}
                       >
                         Clinical &amp; Evidence
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleTabChange('compare')}
-                        className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer flex items-center gap-1.5 ${
-                          activeTab === 'compare'
-                            ? 'bg-white text-blue-700 shadow-sm'
-                            : 'bg-transparent border-transparent text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                        }`}
-                        style={{
-                          borderColor: activeTab === 'compare' ? 'var(--color-blue)' : 'transparent',
-                        }}
-                      >
-                        <Scale className="w-3.5 h-3.5" />
-                        <span>Head-to-Head Compare</span>
                       </button>
 
                       <button
@@ -957,106 +927,7 @@ export default function ResearchPage() {
                       </div>
                     )}
 
-                    {/* ── Tab 5: Head-to-Head Comparative Benchmark ──────────────── */}
-                    {activeTab === 'compare' && (
-                      <div className="space-y-5">
-                        {data?.mode === 'comparison' || data?.data?.molecule_a_name ? (
-                          <ComparisonView comparisonData={data?.data || data} onReset={handleResetSearch} />
-                        ) : (
-                          <div 
-                            className="bg-white border rounded-xl p-6 space-y-6"
-                            style={{ borderColor: 'var(--color-border)', boxShadow: 'var(--shadow-card)' }}
-                          >
-                            <div className="border-b pb-4 flex items-center justify-between flex-wrap gap-4" style={{ borderColor: 'var(--color-border-light)' }}>
-                              <div className="flex items-center gap-3.5">
-                                <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
-                                  <Scale className="w-5 h-5" />
-                                </div>
-                                <div>
-                                  <h3 className="text-sm font-bold text-gray-900">
-                                    Head-to-Head Comparative Benchmarking Arena
-                                  </h3>
-                                  <p className="text-xs text-gray-500">
-                                    Dual LangGraph orchestration evaluating differential clinical pipelines, literature citations, and market advantages.
-                                  </p>
-                                </div>
-                              </div>
-                              <span className="text-xs font-semibold px-2.5 py-1 rounded bg-gray-50 border border-gray-200 text-gray-700">
-                                Comparator Engine
-                              </span>
-                            </div>
-
-                            <form 
-                              onSubmit={(e) => {
-                                e.preventDefault();
-                                const c = comparatorDrug.trim();
-                                if (c && !isLoading) {
-                                  const compoundA = data?.molecule_name || activeQuery;
-                                  const compQuery = `${compoundA} vs ${c}`;
-                                  setActiveQuery(compQuery);
-                                  setInputVal(compQuery);
-                                  const nextParams = new URLSearchParams();
-                                  nextParams.set('q', compQuery);
-                                  nextParams.set('tab', 'compare');
-                                  setSearchParams(nextParams);
-                                  runResearch(compQuery);
-                                }
-                              }}
-                              className="flex items-center gap-3"
-                            >
-                              <div className="relative flex-grow">
-                                <Search className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
-                                <input
-                                  type="text"
-                                  value={comparatorDrug}
-                                  onChange={(e) => setComparatorDrug(e.target.value)}
-                                  placeholder={`Enter competitor drug to benchmark against ${data?.molecule_name || activeQuery}...`}
-                                  className="w-full pl-9 pr-3 py-2.5 text-sm border rounded-lg bg-white focus:outline-none"
-                                  style={{ borderColor: 'var(--color-border)' }}
-                                />
-                              </div>
-                              <button
-                                type="submit"
-                                disabled={isLoading || !comparatorDrug.trim()}
-                                className="px-5 py-2.5 text-xs font-semibold rounded-lg text-white disabled:opacity-50 cursor-pointer whitespace-nowrap"
-                                style={{ backgroundColor: 'var(--color-blue)' }}
-                              >
-                                {isLoading ? 'Analyzing...' : 'Run Benchmark'}
-                              </button>
-                            </form>
-
-                            <div className="space-y-2">
-                              <span className="text-xs text-gray-400 font-medium">
-                                Quick comparator suggestions:
-                              </span>
-                              <div className="flex flex-wrap gap-2">
-                                {['Semaglutide', 'Tirzepatide', 'Pembrolizumab', 'Nivolumab', 'Metformin', 'Ibuprofen']
-                                  .filter(item => item.toLowerCase() !== (data?.molecule_name || activeQuery).toLowerCase())
-                                  .slice(0, 4)
-                                  .map((comp) => (
-                                    <button
-                                      key={comp}
-                                      type="button"
-                                      onClick={() => {
-                                        setComparatorDrug(comp);
-                                        const compoundA = data?.molecule_name || activeQuery;
-                                        setActiveQuery(`${compoundA} vs ${comp}`);
-                                        runResearch(`${compoundA} vs ${comp}`);
-                                      }}
-                                      className="px-3 py-1.5 text-xs font-medium rounded-md border bg-gray-50 hover:bg-blue-50 hover:border-blue-300 text-gray-700 transition-colors cursor-pointer"
-                                      style={{ borderColor: 'var(--color-border)' }}
-                                    >
-                                      Compare with {comp}
-                                    </button>
-                                  ))}
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* ── Tab 6: Medicine & Drug Formulation Suggestions ─────────── */}
+                    {/* ── Tab 5: Medicine & Drug Formulation Suggestions ─────────── */}
                     {activeTab === 'suggestions' && (
                       <MedicineSuggestionsTab molecule={data?.molecule_name || activeQuery} />
                     )}
@@ -1143,8 +1014,6 @@ export default function ResearchPage() {
                       </div>
                     )}
                   </>
-                )}
-
               </div>
             )}
 

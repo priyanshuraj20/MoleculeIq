@@ -4,7 +4,7 @@ import { useAuth } from './useAuth';
 import { Loader2 } from 'lucide-react';
 
 export default function GoogleLoginButton({ onSuccessCallback }) {
-  const { loginWithGoogle } = useAuth();
+  const { loginWithGoogle, isWakingServer } = useAuth();
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
@@ -37,7 +37,7 @@ export default function GoogleLoginButton({ onSuccessCallback }) {
       {isAuthenticating ? (
         <div className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-md">
           <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-          Signing in...
+          {isWakingServer ? 'Starting backend server & signing in...' : 'Signing in...'}
         </div>
       ) : (
         <div className="google-btn-wrapper select-none">

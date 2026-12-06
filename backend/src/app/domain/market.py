@@ -26,8 +26,8 @@ class MarketDataPoint:
     year:               int
     region:             str
     therapeutic_area:   str
-    market_size_usd_mn: float          # USD millions
-    cagr_percent:       Optional[float] # 5-year CAGR, can be missing
+    market_size_usd_mn: Optional[float]  # USD millions (None when unverified/unavailable)
+    cagr_percent:       Optional[float]  # 5-year CAGR, can be missing
     competitor_count:   int
     data_source:        str
 
@@ -49,11 +49,13 @@ class MarketInsightsDomain:
 
     @property
     def global_market_size_usd_mn(self) -> Optional[float]:
-        """Most recent global market size figure, or None if not found."""
-        global_rows = [d for d in self.data_points if d.region == "Global"]
+        """Most recent verified global market size figure (> 0), or None if unavailable."""
+        global_rows = [
+            d for d in self.data_points
+            if d.region == "Global" and d.market_size_usd_mn is not None and d.market_size_usd_mn > 0
+        ]
         if not global_rows:
             return None
-        # Take the most recent year
         return max(global_rows, key=lambda x: x.year).market_size_usd_mn
 
     @property

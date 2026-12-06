@@ -42,24 +42,9 @@ class CacheService:
     def get_cache_key(self, query: str) -> Tuple[str, str]:
         """
         Generates canonical cache key with 'moleculeiq:' prefix and returns (cache_key, mode).
-
-        Single Molecule: moleculeiq:report:semaglutide
-        Comparison Mode: moleculeiq:report:compare:metformin:semaglutide
+        Example: moleculeiq:report:semaglutide
         """
         cleaned = query.strip()
-        lower_q = cleaned.lower()
-
-        # 1. Comparison Mode
-        if " vs " in lower_q or " vs. " in lower_q:
-            parts = lower_q.replace(" vs. ", " vs ").split(" vs ")
-            if len(parts) == 2 and parts[0].strip() and parts[1].strip():
-                mol_a = self._resolver.resolve(parts[0].strip()).canonical_name.lower().strip()
-                mol_b = self._resolver.resolve(parts[1].strip()).canonical_name.lower().strip()
-                sorted_mols = sorted([mol_a, mol_b])
-                key = f"moleculeiq:report:compare:{sorted_mols[0]}:{sorted_mols[1]}"
-                return key, "comparison"
-
-        # 2. Single Molecule Mode
         canonical = self._resolver.resolve(cleaned).canonical_name.lower().strip()
         key = f"moleculeiq:report:{canonical}"
         return key, "single"

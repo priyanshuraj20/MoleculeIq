@@ -14,11 +14,15 @@ function ScoreBar({ value }) {
 }
 
 export default function OpportunityCard({ score, metadata, isLoading }) {
+  const provMap = metadata?.provenance_by_domain || {};
+  const marketProv = provMap.market || 'unavailable';
+  const patentProv = provMap.patent || 'unavailable';
+
   const subScores = score ? [
     {
       label: 'Clinical Evidence',
       value: score.clinical_score,
-      provenance: 'real',
+      provenance: provMap.clinical || 'real',
       weight: score.category_weights?.clinical,
       explanation: metadata?.total_trials > 0
         ? `${metadata.total_trials} trials identified (${metadata.active_trials_count ?? 0} active, ${metadata.completed_trials_count ?? 0} completed).`
@@ -27,7 +31,7 @@ export default function OpportunityCard({ score, metadata, isLoading }) {
     {
       label: 'Scientific Literature',
       value: score.research_score,
-      provenance: 'real',
+      provenance: provMap.literature || 'real',
       weight: score.category_weights?.literature,
       explanation: metadata?.total_publications > 0
         ? `${metadata.total_publications.toLocaleString()} publications indexed (${metadata.highly_cited_papers_count ?? 0} highly cited).`
@@ -36,18 +40,20 @@ export default function OpportunityCard({ score, metadata, isLoading }) {
     {
       label: 'Market Intelligence',
       value: score.market_score,
-      provenance: 'simulated',
+      provenance: marketProv,
       weight: score.category_weights?.market ?? 0,
-      explanation: metadata?.global_market_size_usd_mn != null
-        ? `Simulated estimate: $${(metadata.global_market_size_usd_mn >= 1000 ? (metadata.global_market_size_usd_mn / 1000).toFixed(1) + 'B' : metadata.global_market_size_usd_mn + 'M')} (Excluded from score).`
-        : 'Market sales data unavailable.',
+      explanation: marketProv === 'real'
+        ? (metadata?.global_market_size_usd_mn != null
+            ? `Verified market size: $${(metadata.global_market_size_usd_mn >= 1000 ? (metadata.global_market_size_usd_mn / 1000).toFixed(1) + 'B' : metadata.global_market_size_usd_mn + 'M')}.`
+            : 'Verified FDA regulatory presence; commercial revenue data unavailable.')
+        : 'Estimated / simulated baseline (excluded from score).',
     },
     {
       label: 'Patent Landscape',
       value: score.patent_score,
-      provenance: 'simulated',
+      provenance: patentProv,
       weight: score.category_weights?.patent ?? 0,
-      explanation: 'Simulated data — unverified legal status (Excluded from score).',
+      explanation: metadata?.fto_summary || 'Patent status unverified.',
     },
   ] : null;
 
@@ -55,46 +61,41 @@ export default function OpportunityCard({ score, metadata, isLoading }) {
 
   return (
     <div
-      className="bg-white border p-6 space-y-5"
-      style={{ borderColor: 'var(--color-border)', boxShadow: 'var(--shadow-soft)', borderRadius: '10px' }}
+      className="bg-white border p-5 space-y-4"
+      style={{ borderColor: 'var(--color-border-light)', boxShadow: 'var(--shadow-card)', borderRadius: '10px' }}
     >
       {/* Header */}
       <div className="flex items-start justify-between">
         <div className="space-y-0.5">
-          <h2 className="text-base font-semibold" style={{ color: 'var(--color-text)' }}>
+          <h2 className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
             Opportunity Score
           </h2>
           <p className="text-xs" style={{ color: 'var(--color-text-faint)' }}>
-            Deterministic commercial viability score across verified research domains.
+            Deterministic viability score across verified research domains.
           </p>
         </div>
-        <div
-          className="w-8 h-8 flex items-center justify-center border"
-          style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border-light)', borderRadius: '6px' }}
-        >
-          <TrendingUp className="w-4 h-4" style={{ color: 'var(--color-blue)' }} />
-        </div>
+        <TrendingUp className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--color-blue)' }} />
       </div>
 
       {/* Primary score */}
       {isLoading ? (
         <div className="space-y-2">
-          <div className="h-10 w-32 bg-gray-100 animate-pulse" style={{ borderRadius: '4px' }} />
-          <div className="h-4 w-48 bg-gray-100 animate-pulse" style={{ borderRadius: '4px' }} />
+          <div className="h-9 w-28 bg-gray-100 animate-pulse rounded" />
+          <div className="h-4 w-44 bg-gray-100 animate-pulse rounded" />
         </div>
       ) : score ? (
         <div className="space-y-1">
-          <div className="flex items-end gap-5">
+          <div className="flex items-end gap-4">
             <div>
-              <p className="text-4xl font-semibold tracking-tight tabular-nums" style={{ color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
+              <p className="text-3xl font-semibold tracking-tight tabular-nums" style={{ color: 'var(--color-text)', letterSpacing: '-0.02em' }}>
                 {score.overall_score.toFixed(1)}
               </p>
               <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-faint)' }}>Overall Score / 100</p>
             </div>
             <div className="pb-1">
               <span
-                className="inline-flex items-center px-2.5 py-1 text-xs font-semibold border"
-                style={{ backgroundColor: '#f0fdfb', borderColor: 'var(--color-teal-dim)', color: 'var(--color-teal)', borderRadius: '4px' }}
+                className="inline-flex items-center px-2 py-0.5 text-xs font-medium border rounded"
+                style={{ backgroundColor: '#f0fdfb', borderColor: 'var(--color-teal-dim)', color: 'var(--color-teal)' }}
               >
                 {score.confidence_score.toFixed(0)}% Confidence
               </span>
@@ -102,9 +103,6 @@ export default function OpportunityCard({ score, metadata, isLoading }) {
           </div>
           <p className="text-xs font-medium pt-1" style={{ color: 'var(--color-text-muted)' }}>
             {score.data_sources_summary || `Based on ${score.real_sources_count ?? 2} of 4 data sources`}
-          </p>
-          <p className="text-[11px]" style={{ color: 'var(--color-text-faint)' }}>
-            Simulated data sources (Patent &amp; Market) are excluded from the composite score.
           </p>
         </div>
       ) : (

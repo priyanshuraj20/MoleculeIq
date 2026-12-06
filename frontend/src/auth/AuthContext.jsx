@@ -6,6 +6,7 @@ export const AuthContext = createContext({
   user: null,
   token: null,
   isLoading: true,
+  isWakingServer: false,
   isAuthenticated: false,
   loginWithGoogle: async () => {},
   logout: async () => {},
@@ -15,6 +16,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem('access_token'));
   const [isLoading, setIsLoading] = useState(true);
+  const [isWakingServer, setIsWakingServer] = useState(false);
 
   // Helper to fetch current user session from /api/auth/me
   const fetchCurrentUser = useCallback(async (jwtToken) => {
@@ -74,8 +76,11 @@ export function AuthProvider({ children }) {
         res = await doLogin();
       } catch {
         // Backend may be waking up from sleep — ping /health and retry once
+        setIsWakingServer(true);
         await fetch(`${API_BASE_URL}/health`).catch(() => {});
         res = await doLogin();
+      } finally {
+        setIsWakingServer(false);
       }
 
       if (!res.ok) {
@@ -125,6 +130,7 @@ export function AuthProvider({ children }) {
     user,
     token,
     isLoading,
+    isWakingServer,
     isAuthenticated: Boolean(user),
     loginWithGoogle,
     logout,

@@ -6,13 +6,13 @@
 
 /* ── Design System CSS Variables (Stitch "Clinical Precision") ────── */
 :root {
-  --color-bg:              #f7f9fb;
+  --color-bg:              #f8fafc;
   --color-surface:         #ffffff;
-  --color-border:          #c6c6cd;
-  --color-border-light:    #e6e8ea;
-  --color-text:            #191c1e;
-  --color-text-muted:      #45464d;
-  --color-text-faint:      #76777d;
+  --color-border:          #d8dee6;
+  --color-border-light:    #e8ecf1;
+  --color-text:            #0f172a;
+  --color-text-muted:      #475569;
+  --color-text-faint:      #64748b;
 
   --color-blue:            #0051d5;
   --color-blue-hover:      #0041b0;

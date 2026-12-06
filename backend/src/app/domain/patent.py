@@ -47,29 +47,36 @@ class PatentLandscapeDomain:
 
     @property
     def active_patents(self) -> list[PatentRecord]:
-        """Patents currently in force."""
+        """Patents with verified Active legal status."""
         return [p for p in self.patents if p.status == "Active"]
 
     @property
     def expired_patents(self) -> list[PatentRecord]:
-        """Patents no longer in force."""
+        """Patents with verified Expired status."""
         return [p for p in self.patents if p.status == "Expired"]
+
+    @property
+    def unverified_patents(self) -> list[PatentRecord]:
+        """Patents whose expiry/legal status is not verified."""
+        return [p for p in self.patents if p.status not in ("Active", "Expired")]
 
     @property
     def at_risk_patents(self) -> list[PatentRecord]:
         """Active patents that pose an FTO concern."""
-        return [p for p in self.patents if p.fto_status == "At Risk"]
+        return [p for p in self.patents if p.status == "Active" and p.fto_status == "At Risk"]
 
     @property
     def fto_summary(self) -> str:
         """
         High-level FTO assessment string for use in the report.
-        For simulated data, legal-sounding claims such as 'Free to Operate' are removed.
+        For simulated or expiry-unverified data, legal-sounding claims are avoided.
         """
         if self.is_empty:
             return "No patent data available"
         if self.provenance == "simulated":
             return f"Simulated data ({len(self.patents)} synthetic filings) — unverified status"
+        if not self.active_patents and not self.expired_patents and self.unverified_patents:
+            return f"Expiry Unverified ({len(self.unverified_patents)} registered filings, legal status unknown)"
         at_risk = self.at_risk_patents
         if not at_risk:
             return "No active blocking patents found"

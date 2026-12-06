@@ -74,6 +74,8 @@ export async function downloadPdfReport(moleculeName) {
       }
       throw new Error(err.response.data?.detail || 'Backend failed to generate PDF report.');
     }
-    throw new Error('Unable to connect to backend server. Please verify server is running.');
+    throw new Error(
+      err.friendlyMessage || 'Backend server is starting up or unreachable. Please wait a moment and try again.'
+    );
   }
 }

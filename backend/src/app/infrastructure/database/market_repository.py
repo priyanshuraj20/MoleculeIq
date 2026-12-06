@@ -49,9 +49,8 @@ class MarketRepository:
                 if s not in search_keys:
                     search_keys.append(s)
 
-        # 1. Live openFDA Drugs@FDA API (Free, no API key required)
-        fallback_rows = self._get_fallback_market_rows(molecule_name, search_keys)
-        fda_rows = self._fetch_openfda_market_signals(molecule_name, fallback_rows)
+        # 1. Live openFDA Drugs@FDA API (verified regulatory/competitor signals only — no fake revenue)
+        fda_rows = self._fetch_openfda_market_signals(molecule_name)
         if fda_rows:
             for row in fda_rows:
                 domain.data_points.append(self._map_row(row))
@@ -60,20 +59,23 @@ class MarketRepository:
             logger.info("MarketRepository: loaded %d live openFDA rows for '%s'", len(domain.data_points), molecule_name)
             return domain
 
-        # 2. Repository Fallback Dataset (if openFDA unavailable)
+        # 2. Repository Fallback Dataset (explicitly tagged simulated)
+        fallback_rows = self._get_fallback_market_rows(molecule_name, search_keys)
         for row in fallback_rows:
             domain.data_points.append(self._map_row(row))
 
         if domain.data_points:
             domain.provenance = "simulated"
-            logger.info("MarketRepository: loaded %d fallback rows for '%s'", len(domain.data_points), molecule_name)
+            domain.source = "Baseline Market Estimate (Simulated)"
+            logger.info("MarketRepository: loaded %d simulated fallback rows for '%s'", len(domain.data_points), molecule_name)
         else:
             domain.provenance = "unavailable"
+            domain.source = "Unavailable"
 
         return domain
 
-    def _fetch_openfda_market_signals(self, molecule_name: str, baseline_rows: list[dict]) -> list[dict]:
-        """Fetch real FDA-approved drug applications and sponsor counts from openFDA."""
+    def _fetch_openfda_market_signals(self, molecule_name: str) -> list[dict]:
+        """Fetch real FDA-approved drug applications and sponsor counts from openFDA (no estimated revenue)."""
         clean_name = molecule_name.strip().replace('"', '')
         try:
             with httpx.Client(timeout=5.0) as client:
@@ -97,14 +99,13 @@ class MarketRepository:
                         therapeutic_area = epc[0]
                         break
 
-                base_global = next((b for b in baseline_rows if b.get("region") == "Global"), baseline_rows[0] if baseline_rows else {})
                 return [{
                     "molecule_name": molecule_name.title(),
                     "year": 2024,
                     "region": "Global",
                     "therapeutic_area": therapeutic_area,
-                    "market_size_usd_mn": float(base_global.get("market_size_usd_mn", 0.0)),
-                    "cagr_percent": base_global.get("cagr_percent"),
+                    "market_size_usd_mn": None,
+                    "cagr_percent": None,
                     "competitor_count": max(len(sponsors), int(total_approvals)),
                     "data_source": "openFDA Drugs@FDA",
                 }]
@@ -185,7 +186,7 @@ class MarketRepository:
             year               = int(row["year"]),
             region             = row["region"],
             therapeutic_area   = row["therapeutic_area"],
-            market_size_usd_mn = float(row["market_size_usd_mn"]),
+            market_size_usd_mn = float(row["market_size_usd_mn"]) if row.get("market_size_usd_mn") is not None else None,
             cagr_percent       = float(row["cagr_percent"]) if row.get("cagr_percent") is not None else None,
             competitor_count   = int(row.get("competitor_count", 0)),
             data_source        = row.get("data_source", "IQVIA MIDAS (mock)"),

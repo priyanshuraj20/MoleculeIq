@@ -52,11 +52,6 @@ class ResearchRequest(BaseModel):
         return cleaned
 
 
-class ComparisonRequest(BaseModel):
-    molecule_a: str = Field(..., description="First compound name (e.g. 'Metformin').")
-    molecule_b: str = Field(..., description="Second compound name (e.g. 'Semaglutide').")
-
-
 from app.services.cache_service import CacheService
 
 _cache_service = CacheService()
@@ -66,7 +61,7 @@ _cache_service = CacheService()
     "/research",
     status_code=status.HTTP_200_OK,
     summary="Execute Multi-Agent Research Pipeline",
-    description="Executes full research pipeline for single molecule or auto-detects ' vs ' comparison queries."
+    description="Executes full research pipeline for a pharmaceutical molecule."
 )
 async def execute_research_pipeline(payload: ResearchRequest, current_user: dict = Depends(get_current_user)):
     """
@@ -94,22 +89,6 @@ async def execute_research_pipeline(payload: ResearchRequest, current_user: dict
             return cached_res
     except Exception as exc:
         logger.warning("[API: POST /api/research] Cache check error (bypassing cache): %s", str(exc))
-
-    # 2. Check for comparison query (e.g., "Metformin vs Semaglutide")
-    lower_q = query_name.lower()
-    if " vs " in lower_q or " vs. " in lower_q:
-        parts = lower_q.replace(" vs. ", " vs ").split(" vs ")
-        if len(parts) == 2 and parts[0].strip() and parts[1].strip():
-            from app.services.comparison_service import ComparisonService
-            comp_service = ComparisonService()
-            comp_report = await comp_service.compare(parts[0].strip(), parts[1].strip())
-            res_dict = {
-                "mode": "comparison",
-                "data": dataclasses.asdict(comp_report)
-            }
-            # Save to Redis (dynamic TTL from settings.REDIS_TTL_SECONDS)
-            await _cache_service.set_report(query_name, res_dict)
-            return res_dict
 
     try:
         # Step 1: Run LangGraph multi-agent research pipeline
@@ -158,31 +137,6 @@ async def execute_research_pipeline(payload: ResearchRequest, current_user: dict
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"An unexpected internal error occurred while researching molecule '{query_name}'."
         )
-
-
-@router.post(
-    "/research/compare",
-    status_code=status.HTTP_200_OK,
-    summary="Execute Parallel Molecule Comparison",
-    description="Runs parallel research for two molecules and synthesizes side-by-side domain comparison matrix."
-)
-async def execute_molecule_comparison(payload: ComparisonRequest, current_user: dict = Depends(get_current_user)):
-    """
-    Dedicated endpoint for comparing two molecules side-by-side.
-    """
-    from app.services.synonym_service import is_non_pharmaceutical
-    for mol in (payload.molecule_a, payload.molecule_b):
-        is_invalid, error_msg = is_non_pharmaceutical(mol)
-        if is_invalid:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error_msg)
-
-    from app.services.comparison_service import ComparisonService
-    comp_service = ComparisonService()
-    comp_report = await comp_service.compare(payload.molecule_a, payload.molecule_b)
-    return {
-        "mode": "comparison",
-        "data": dataclasses.asdict(comp_report)
-    }
 
 
 @router.post(

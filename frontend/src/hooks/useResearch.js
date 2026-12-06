@@ -3,14 +3,16 @@ import { streamResearch } from '../services/researchService';
 
 /**
  * useResearch
- * Manages research execution lifecycle: idle -> loading -> success | error.
+ * Manages research execution lifecycle: idle -> loading -> success | error,
+ * tracking completedEvents monotonically for parallel SSE agents.
  */
 export function useResearch() {
-  const [status, setStatus]               = useState('idle');
-  const [statusMessage, setStatusMessage] = useState('');
-  const [lastEvent, setLastEvent]         = useState('');
-  const [data, setData]                   = useState(null);
-  const [errorMessage, setErrorMessage]   = useState('');
+  const [status, setStatus]                   = useState('idle');
+  const [statusMessage, setStatusMessage]     = useState('');
+  const [lastEvent, setLastEvent]             = useState('');
+  const [completedEvents, setCompletedEvents] = useState({});
+  const [data, setData]                       = useState(null);
+  const [errorMessage, setErrorMessage]       = useState('');
 
   const esRef = useRef(null);
 
@@ -22,6 +24,7 @@ export function useResearch() {
     setStatus('idle');
     setStatusMessage('');
     setLastEvent('');
+    setCompletedEvents({});
     setData(null);
     setErrorMessage('');
   }, []);
@@ -35,8 +38,9 @@ export function useResearch() {
     }
 
     setStatus('loading');
-    setStatusMessage('Initializing research pipeline…');
+    setStatusMessage('Initializing parallel research pipeline…');
     setLastEvent('research_started');
+    setCompletedEvents({});
     setData(null);
     setErrorMessage('');
 
@@ -44,12 +48,27 @@ export function useResearch() {
       moleculeName.trim(),
       (message, eventName) => {
         setStatusMessage(message);
-        if (eventName) setLastEvent(eventName);
+        if (eventName) {
+          setLastEvent(eventName);
+          if (eventName.endsWith('_completed')) {
+            setCompletedEvents((prev) => (prev[eventName] ? prev : { ...prev, [eventName]: true }));
+          }
+        }
       },
       (researchContext) => {
         setData(researchContext);
         setStatus('success');
         setLastEvent('research_completed');
+        setCompletedEvents((prev) => ({
+          ...prev,
+          clinical_completed: true,
+          literature_completed: true,
+          market_completed: true,
+          patent_completed: true,
+          repurposing_completed: true,
+          aggregation_completed: true,
+          scoring_completed: true,
+        }));
         esRef.current = null;
       },
       (message) => {
@@ -63,7 +82,6 @@ export function useResearch() {
     esRef.current = es;
   }, []);
 
-  // Cleanup EventSource connection on unmount
   useEffect(() => {
     return () => {
       if (esRef.current) {
@@ -73,5 +91,5 @@ export function useResearch() {
     };
   }, []);
 
-  return { status, statusMessage, lastEvent, data, errorMessage, runResearch, reset };
+  return { status, statusMessage, lastEvent, completedEvents, data, errorMessage, runResearch, reset };
 }

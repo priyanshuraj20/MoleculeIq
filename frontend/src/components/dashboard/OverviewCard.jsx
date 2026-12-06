@@ -36,16 +36,22 @@ export default function OverviewCard({ icon: Icon, label, value, sub, source, pr
       onMouseEnter={(e) => { if (details?.length) e.currentTarget.style.borderColor = 'var(--color-blue)'; }}
       onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--color-border-light)'; }}
     >
-      <div className="p-5 space-y-3">
+      <div className="p-4 space-y-2.5">
         {/* Label row */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            {!isLoading && Icon && (
+              <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--color-blue)' }} />
+            )}
             <span
-              className="text-[11px] font-semibold uppercase tracking-wider"
-              style={{ color: 'var(--color-text-faint)', letterSpacing: '0.06em' }}
+              className="text-xs font-medium truncate"
+              style={{ color: 'var(--color-text-muted)' }}
             >
               {label}
             </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
             {/* Provenance badge */}
             {!isLoading && provenance && (
               <span
@@ -58,24 +64,18 @@ export default function OverviewCard({ icon: Icon, label, value, sub, source, pr
                     : { backgroundColor: '#f3f4f6', borderColor: '#e5e7eb', color: '#6b7280' }
                 }
               >
-                {provenance === 'real' ? 'Verified' : provenance === 'simulated' ? 'Simulated data' : 'Unavailable'}
+                {provenance === 'real' ? 'Verified' : provenance === 'simulated' ? 'Estimated' : 'Unavailable'}
               </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {!isLoading && Icon && (
-              <Icon className="w-4 h-4 shrink-0" style={{ color: 'var(--color-blue)' }} />
             )}
             {details?.length > 0 && !isLoading && (
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); toggleExpand(); }}
-                className="p-1 transition-colors rounded hover:bg-gray-100 cursor-pointer"
+                className="p-0.5 transition-colors rounded hover:bg-gray-100 cursor-pointer"
                 style={{ color: 'var(--color-text-faint)' }}
                 aria-label={isExpanded ? 'Collapse breakdown' : 'Expand breakdown'}
               >
-                {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
             )}
           </div>
@@ -84,12 +84,12 @@ export default function OverviewCard({ icon: Icon, label, value, sub, source, pr
         {/* Value */}
         {isLoading ? (
           <div className="space-y-1.5">
-            <div className="h-8 w-28 bg-gray-100 animate-pulse" style={{ borderRadius: '4px' }} />
-            <div className="h-3 w-36 bg-gray-100 animate-pulse" style={{ borderRadius: '4px' }} />
+            <div className="h-7 w-24 bg-gray-100 animate-pulse rounded" />
+            <div className="h-3 w-32 bg-gray-100 animate-pulse rounded" />
           </div>
         ) : (
           <p
-            className="text-2xl font-semibold leading-none tabular-nums"
+            className="text-xl font-semibold leading-tight tabular-nums"
             style={{ color: 'var(--color-text)', letterSpacing: '-0.01em' }}
           >
             {value ?? '—'}
@@ -99,17 +99,17 @@ export default function OverviewCard({ icon: Icon, label, value, sub, source, pr
         {/* Sub */}
         {!isLoading && cleanSub && (
           <p
-            className="text-xs leading-relaxed border-t pt-2"
+            className="text-xs leading-snug border-t pt-2"
             style={{ color: 'var(--color-text-muted)', borderColor: 'var(--color-border-light)' }}
           >
             {cleanSub}
           </p>
         )}
 
-        {/* Source - readable sans typography */}
+        {/* Source */}
         {!isLoading && source && (
-          <div className="flex items-center gap-1.5 text-xs text-gray-500 pt-0.5">
-            <Database className="w-3.5 h-3.5 shrink-0 text-gray-400" />
+          <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
+            <Database className="w-3 h-3 shrink-0 text-gray-400" />
             <span className="truncate">{source}</span>
           </div>
         )}

@@ -82,7 +82,6 @@ async def generate_research_stream(molecule_name: str) -> AsyncGenerator[str, No
     """
     Async generator yielding real-time SSE progress events while running
     multi-agent research, aggregation, and scoring.
-    Supports single compound research and dual molecule comparison ("A vs B").
     """
     start_time = time.monotonic()
     logger.info("[SSE Stream] Commencing stream for molecule '%s'", molecule_name)
@@ -116,109 +115,6 @@ async def generate_research_stream(molecule_name: str) -> AsyncGenerator[str, No
             return
     except Exception as exc:
         logger.warning("[SSE Stream] Cache check warning: %s", exc)
-
-    # 2. Check for comparison query (e.g. "Pembrolizumab vs Semaglutide")
-    lower_q = molecule_name.lower()
-    if " vs " in lower_q or " vs. " in lower_q:
-        parts = lower_q.replace(" vs. ", " vs ").split(" vs ")
-        if len(parts) == 2 and parts[0].strip() and parts[1].strip():
-            mol_a = parts[0].strip()
-            mol_b = parts[1].strip()
-            yield format_sse("research_started", {
-                "molecule_name": f"{mol_a.title()} vs {mol_b.title()}",
-                "query_name": molecule_name,
-                "status": "started",
-                "message": f"Benchmarking {mol_a.title()} against {mol_b.title()} across dual multi-agent pipelines...",
-                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-            })
-            yield format_sse("clinical_started", {
-                "step": "clinical",
-                "status": "in_progress",
-                "message": f"Analyzing clinical trials for {mol_a.title()} and {mol_b.title()}..."
-            })
-            try:
-                from app.services.comparison_service import ComparisonService
-                comp_service = ComparisonService()
-                
-                # Execute comparison task asynchronously in background
-                comp_task = asyncio.create_task(comp_service.compare(mol_a, mol_b))
-
-                # Stream progressive milestones while dual pipelines execute
-                progress_milestones = [
-                    ("clinical_started", "clinical", "Mining ClinicalTrials.gov databases for both molecules...", 2.5),
-                    ("clinical_completed", "clinical", f"Clinical trial records indexed ({mol_a.title()} vs {mol_b.title()}).", 2.5),
-                    ("literature_started", "literature", "Querying scientific publications on Europe PMC...", 3.0),
-                    ("literature_completed", "literature", "Scientific publication volumes & citations indexed.", 2.5),
-                    ("market_started", "market", "Evaluating commercial market size & differential growth...", 2.5),
-                    ("market_completed", "market", "Market size differentials mapped.", 2.5),
-                    ("patent_started", "patent", "Reviewing patent landscape and freedom-to-operate horizons...", 2.5),
-                    ("patent_completed", "patent", "Patent horizons and exclusivity windows evaluated.", 2.5),
-                    ("repurposing_started", "repurposing", "Screening novel repurposing indications (Open Targets + ChEMBL)...", 2.5),
-                    ("repurposing_completed", "repurposing", "Repurposing profiles cross-referenced.", 2.0),
-                    ("aggregation_completed", "aggregation", "Comparative analysis matrices aggregated.", 1.5),
-                    ("scoring_completed", "scoring", "Differential commercial advantages scored.", 1.5),
-                ]
-
-                idx = 0
-                while not comp_task.done():
-                    if idx < len(progress_milestones):
-                        evt_name, step_name, msg_text, wait_sec = progress_milestones[idx]
-                        yield format_sse(evt_name, {
-                            "step": step_name,
-                            "status": "in_progress" if "started" in evt_name else "completed",
-                            "message": msg_text
-                        })
-                        idx += 1
-                        try:
-                            await asyncio.wait_for(asyncio.shield(comp_task), timeout=wait_sec)
-                        except asyncio.TimeoutError:
-                            pass
-                    else:
-                        # Keep-alive comment ping to prevent connection timeout
-                        yield ": keepalive\n\n"
-                        try:
-                            await asyncio.wait_for(asyncio.shield(comp_task), timeout=2.0)
-                        except asyncio.TimeoutError:
-                            pass
-
-                comp_report = await comp_task
-
-                # Ensure terminal aggregation and scoring events are emitted
-                yield format_sse("aggregation_completed", {
-                    "step": "aggregation",
-                    "status": "completed",
-                    "message": "Comparative analysis matrices aggregated."
-                })
-                yield format_sse("scoring_completed", {
-                    "step": "scoring",
-                    "status": "completed",
-                    "message": "Differential commercial advantages scored."
-                })
-
-                res_dict = {
-                    "mode": "comparison",
-                    "data": dataclasses.asdict(comp_report)
-                }
-
-                # Store comparison in Redis / fallback cache
-                try:
-                    await _cache_service.set_report(molecule_name, res_dict)
-                except Exception:
-                    pass
-
-                yield format_sse("research_completed", res_dict)
-                return
-
-            except Exception as exc:
-                err_msg = f"Comparison failed between '{mol_a}' and '{mol_b}': {str(exc)}"
-                logger.error("[SSE Stream] %s", err_msg, exc_info=True)
-                yield format_sse("research_failed", {
-                    "molecule_name": molecule_name,
-                    "status": "failed",
-                    "error": err_msg,
-                    "execution_time_seconds": round(time.monotonic() - start_time, 2)
-                })
-                return
 
     syn_result = _synonym_resolver.resolve(molecule_name)
     canonical = syn_result.canonical_name or molecule_name
@@ -270,17 +166,18 @@ async def generate_research_stream(molecule_name: str) -> AsyncGenerator[str, No
             for t in done:
                 step_name, sub_res, err = t.result()
                 if err:
-                    state.warnings.append(f"{step_name} step timed out or failed: {err}")
+                    state.warnings.append(f"{step_name.capitalize()} agent issue: {err}")
 
                 if step_name == "clinical":
                     if sub_res:
                         state.clinical_trials = sub_res.clinical_trials
                         state.errors.extend(sub_res.errors)
+                        state.warnings.extend(sub_res.warnings)
                     trials_count = len(state.clinical_trials.trials) if state.clinical_trials else 0
                     yield format_sse("clinical_completed", {
                         "step": "clinical",
-                        "status": "completed",
-                        "message": f"Clinical analysis complete ({trials_count} trials mapped)",
+                        "status": "warning" if err else "completed",
+                        "message": f"Clinical agent warning: {err}" if err else f"Clinical analysis complete ({trials_count} trials mapped)",
                         "trials_found": trials_count,
                         "total_found": state.clinical_trials.total_found if state.clinical_trials else 0,
                     })

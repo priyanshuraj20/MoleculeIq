@@ -36,12 +36,12 @@ export default function Navbar() {
       className="sticky top-0 z-50 bg-white border-b"
       style={{ borderColor: 'var(--color-border)', boxShadow: 'var(--shadow-card)' }}
     >
-      <div className="w-full flex items-center justify-between px-8 lg:px-12 py-3">
+      <div className="max-w-6xl mx-auto w-full flex items-center justify-between px-4 sm:px-6 lg:px-8 h-14">
 
-        {/* ── Left: Cropped Brand Logo ──────────────────────────── */}
-        <Link to="/" className="flex items-center gap-3 select-none shrink-0">
+        {/* ── Left: Brand Logo ───────────────────────────────────── */}
+        <Link to="/" className="flex items-center gap-2.5 select-none shrink-0">
           <MoleculeIQLogo
-            style={{ height: '64px', width: 'auto', display: 'block' }}
+            style={{ height: '38px', width: 'auto', display: 'block' }}
           />
         </Link>
 

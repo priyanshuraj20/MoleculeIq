@@ -11,16 +11,7 @@ export default function BackButton({ className = '' }) {
     const q = searchParams.get('q') || '';
     const tab = searchParams.get('tab') || '';
 
-    // 1. If currently in comparison mode ("MoleculeA vs MoleculeB"), go back to MoleculeA
-    if (location.pathname === '/research' && q.includes(' vs ')) {
-      const primaryMolecule = q.split(' vs ')[0].trim();
-      if (primaryMolecule) {
-        navigate(`/research?q=${encodeURIComponent(primaryMolecule)}`);
-        return;
-      }
-    }
-
-    // 2. If on research page in a sub-tab (like tab=compare, tab=repurposing, etc.), go back to overview tab
+    // 1. If on research page in a sub-tab (like tab=repurposing, etc.), go back to overview tab
     if (location.pathname === '/research' && tab && tab !== 'overview') {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('tab');

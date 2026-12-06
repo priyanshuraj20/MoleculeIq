@@ -31,30 +31,30 @@ export default function LandingPage() {
 
   return (
     <div
-      className="min-h-[calc(100vh-4.5rem)] flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 py-12 pb-24"
+      className="min-h-[calc(100vh-3.5rem)] flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 py-10 pb-20"
       style={{ backgroundColor: 'var(--color-bg)' }}
     >
-      <div className="max-w-2xl w-full mx-auto text-center space-y-8">
+      <div className="max-w-xl w-full mx-auto text-center space-y-6">
 
-        {/* Center Logo — prominent and clear */}
-        <div className="flex justify-center py-2">
-          <MoleculeIQLogo style={{ height: '100px', width: 'auto', display: 'block' }} />
+        {/* Center Logo — clean and proportional */}
+        <div className="flex justify-center">
+          <MoleculeIQLogo style={{ height: '56px', width: 'auto', display: 'block' }} />
         </div>
 
         {/* Heading */}
-        <div className="space-y-3">
+        <div className="space-y-2">
           <h1
-            className="text-3xl sm:text-4xl font-bold"
+            className="text-2xl sm:text-3xl font-semibold"
             style={{ color: 'var(--color-text)', letterSpacing: '-0.02em' }}
           >
-            Welcome to MoleculeIQ
+            MoleculeIQ
           </h1>
           <p
-            className="text-base max-w-lg mx-auto leading-relaxed"
+            className="text-sm max-w-md mx-auto leading-relaxed"
             style={{ color: 'var(--color-text-muted)' }}
           >
-            Discover drug repurposing opportunities powered by AI analyzing
-            market data, clinical trials, patents, and scientific literature.
+            Pharmaceutical research and drug repurposing intelligence across clinical trials,
+            scientific literature, regulatory filings, and patents.
           </p>
         </div>
 

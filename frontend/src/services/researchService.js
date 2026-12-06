@@ -130,9 +130,22 @@ export function streamResearch(moleculeName, onStatusUpdate, onComplete, onError
       es.close();
     });
 
-    es.onerror = () => {
-      onError('Backend server is starting up or temporarily busy. Please wait a moment and retry.');
+    es.onerror = async () => {
       es.close();
+      try {
+        const healthRes = await fetch(`${API_CONFIG.baseURL}/health`);
+        if (healthRes.ok) {
+          if (!getAuthToken()) {
+            onError('Authentication required. Please sign in with Google and try again.');
+          } else {
+            onError('Session expired or research stream interrupted. Please sign in again or retry.');
+          }
+          return;
+        }
+      } catch {
+        // Backend unreachable / still starting
+      }
+      onError('Backend server is starting up or temporarily unreachable. Please wait a moment and retry.');
     };
   });
 

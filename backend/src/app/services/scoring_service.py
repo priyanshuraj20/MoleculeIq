@@ -234,16 +234,16 @@ class ScoringService:
                     "domain": "Patent Landscape",
                     "status": p_status,
                     "count": pat_cnt,
-                    "source_name": "USPTO & EPO Patent Registry",
-                    "url": "https://patents.google.com",
+                    "source_name": context.patent.source if context.patent else "PubChem Patents",
+                    "url": "https://pubchem.ncbi.nlm.nih.gov",
                     "provenance": prov.get("patent", getattr(context.patent, "provenance", "unavailable") if context.patent else "unavailable")
                 },
                 "market": {
                     "domain": "Market Intelligence",
                     "status": m_status,
                     "size_usd_mn": mkt_sz,
-                    "source_name": "IQVIA MIDAS Database",
-                    "url": "https://www.iqvia.com",
+                    "source_name": context.market.source if context.market else "openFDA Drugs@FDA",
+                    "url": "https://open.fda.gov",
                     "provenance": prov.get("market", getattr(context.market, "provenance", "unavailable") if context.market else "unavailable")
                 }
             }
@@ -254,17 +254,18 @@ class ScoringService:
     # ------------------------------------------------------------------ #
 
     def _score_market(self, context: ResearchContext) -> Tuple[float, dict, list]:
-        """Market sub-score heuristic (0-100 scale)."""
+        """Market sub-score heuristic (0-100 scale). Only verified real market data scores points."""
         factors = {}
         expl = []
         meta = context.metadata
-        size = meta.global_market_size_usd_mn
-        cagr = meta.latest_market_cagr
+        is_real = bool(context.market and context.market.provenance == "real")
+        size = meta.global_market_size_usd_mn if is_real else None
+        cagr = meta.latest_market_cagr if is_real else None
 
-        # Size points
-        if size is None:
+        # Size points (strictly from verified real data > 0)
+        if size is None or size <= 0:
             size_pts = 0.0
-            expl.append("Market Size: No global sales size data available (0/40 pts)")
+            expl.append("Market Size: No verified global sales size data available (0/40 pts)")
         elif size >= 5000:
             size_pts = 40.0
             expl.append(f"Market Size: Large global market (${size:.1f}M >= $5,000M) (+40/40 pts)")
@@ -280,10 +281,10 @@ class ScoringService:
 
         factors["market_size_points"] = size_pts
 
-        # Growth points (CAGR)
+        # Growth points (CAGR — strictly from verified real data)
         if cagr is None:
             cagr_pts = 0.0
-            expl.append("Market CAGR: No growth rate data available (0/40 pts)")
+            expl.append("Market CAGR: No verified growth rate data available (0/40 pts)")
         elif cagr >= 10.0:
             cagr_pts = 40.0
             expl.append(f"Market CAGR: High commercial growth ({cagr:.1f}% >= 10%) (+40/40 pts)")
@@ -299,12 +300,12 @@ class ScoringService:
 
         factors["cagr_points"] = cagr_pts
 
-        # Region spread points
-        region_count = len(meta.market_regions)
+        # Region / verified FDA market presence points
+        region_count = len(meta.market_regions) if is_real else 0
         region_pts = min(20.0, float(region_count * 5))
         factors["region_footprint_points"] = region_pts
         if region_count > 0:
-            expl.append(f"Market Regions: Represented in {region_count} region(s) (+{region_pts:.0f}/20 pts)")
+            expl.append(f"Market Presence: Verified in {region_count} region(s) (+{region_pts:.0f}/20 pts)")
 
         total = min(100.0, round(size_pts + cagr_pts + region_pts, 1))
         return total, factors, expl
@@ -372,8 +373,8 @@ class ScoringService:
         if penalty > 0:
             expl.append(f"Patent Penalty: {meta.at_risk_patents_count} active constraint(s) (-{penalty:.0f} pts penalty)")
 
-        # Expired generic entry opportunity bonus (+30)
-        expired_count = meta.patent_count - meta.active_patents_count
+        # Expired generic entry opportunity bonus (+30) — only for explicitly verified Expired patents
+        expired_count = len(context.patent.expired_patents) if context.patent else 0
         generic_pts = 30.0 if expired_count > 0 else 0.0
         factors["generic_entry_bonus"] = generic_pts
         if generic_pts > 0:
