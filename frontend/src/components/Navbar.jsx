@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import MoleculeIQLogo from './MoleculeIQLogo';
+import BackButton from './BackButton';
 import { useAuth } from '../auth/useAuth';
 import GoogleLoginButton from '../auth/GoogleLoginButton';
-import { LogOut, ChevronDown } from 'lucide-react';
+import { LogOut, ChevronDown, Home, FlaskConical, Pill } from 'lucide-react';
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -11,6 +12,8 @@ export default function Navbar() {
   const [imgError, setImgError] = useState(false);
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
+  const location = useLocation();
+  const isHome = location.pathname === '/';
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -36,17 +39,69 @@ export default function Navbar() {
       className="sticky top-0 z-50 bg-white border-b"
       style={{ borderColor: 'var(--color-border)', boxShadow: 'var(--shadow-card)' }}
     >
-      <div className="max-w-6xl mx-auto w-full flex items-center justify-between px-4 sm:px-6 lg:px-8 h-14">
+      <div className="max-w-6xl mx-auto w-full flex items-center justify-between px-4 sm:px-6 lg:px-8 h-14 gap-4">
 
-        {/* ── Left: Brand Logo ───────────────────────────────────── */}
-        <Link to="/" className="flex items-center gap-2.5 select-none shrink-0">
-          <MoleculeIQLogo
-            style={{ height: '38px', width: 'auto', display: 'block' }}
-          />
-        </Link>
+        {/* ── Left: Brand Logo + Navigation ─────────────────────── */}
+        <div className="flex items-center gap-6 min-w-0">
+          <Link to="/" className="flex items-center gap-2.5 select-none shrink-0">
+            <MoleculeIQLogo
+              style={{ height: '38px', width: 'auto', display: 'block' }}
+            />
+          </Link>
 
-        {/* ── Right: Auth Section ────────────────────────────────── */}
-        <div className="flex items-center gap-3 shrink-0">
+          <nav className="hidden sm:flex items-center gap-1" aria-label="Main navigation">
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`
+              }
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Home</span>
+            </NavLink>
+
+            {isAuthenticated && (
+              <>
+                <NavLink
+                  to="/research"
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                      isActive
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`
+                  }
+                >
+                  <FlaskConical className="w-3.5 h-3.5" />
+                  <span>Research</span>
+                </NavLink>
+
+                <NavLink
+                  to="/suggestions"
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                      isActive
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`
+                  }
+                >
+                  <Pill className="w-3.5 h-3.5" />
+                  <span>Formulations</span>
+                </NavLink>
+              </>
+            )}
+          </nav>
+        </div>
+
+        {/* ── Right: Back + Auth Section ────────────────────────── */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          {!isHome && <BackButton />}
           {!isAuthenticated ? (
             <GoogleLoginButton />
           ) : (
