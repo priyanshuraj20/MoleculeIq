@@ -68,11 +68,10 @@ class AuthService:
 
     def authenticate_google_user(self, credential: str) -> Dict[str, Any]:
         """
-        1. Verify Google credential.
-        2. Query Supabase PostgreSQL for existing user by google_id or email.
-        3. If existing: update last_login_at.
-        4. If new: insert into users table.
-        5. Return unified user dict.
+        1. Verify Google credential cryptographically.
+        2. Persist/update user in Supabase PostgreSQL if reachable.
+        3. If Supabase is paused/unreachable (e.g. DNS Errno -2), gracefully
+           return the verified Google profile so login never fails.
         """
         google_data = self.verify_google_credential(credential)
         google_id = google_data["google_id"]
@@ -80,19 +79,31 @@ class AuthService:
         name = google_data["name"]
         picture = google_data["picture"]
 
-        user = self.user_repo.get_by_google_id(google_id)
-        if not user:
-            user = self.user_repo.get_by_email(email)
+        try:
+            user = self.user_repo.get_by_google_id(google_id)
+            if not user:
+                user = self.user_repo.get_by_email(email)
 
-        if user:
-            lookup_key = user.get("google_id") or google_id
-            updated_user = self.user_repo.update_last_login(lookup_key)
-            return updated_user or user
-        else:
-            new_user = self.user_repo.create_user(
-                google_id=google_id,
-                name=name,
-                email=email,
-                picture=picture,
+            if user:
+                lookup_key = user.get("google_id") or google_id
+                updated_user = self.user_repo.update_last_login(lookup_key)
+                return updated_user or user
+            else:
+                return self.user_repo.create_user(
+                    google_id=google_id,
+                    name=name,
+                    email=email,
+                    picture=picture,
+                )
+        except Exception as db_err:
+            logger.warning(
+                "Supabase user persistence unavailable (%s) — proceeding with verified Google profile for %s",
+                db_err, email
             )
-            return new_user
+            return {
+                "id": google_id,
+                "google_id": google_id,
+                "name": name,
+                "email": email,
+                "picture": picture,
+            }
