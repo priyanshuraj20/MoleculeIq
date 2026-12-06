@@ -123,7 +123,57 @@ class EuropePMCClient(BaseAPIClient):
                 "[EuropePMC] '%s' → %d total papers, %d returned",
                 molecule_name, hit_count, returned
             )
-        else:
-            logger.warning("[EuropePMC] Empty response for '%s'", molecule_name)
+            return result
 
-        return result
+        logger.warning("[EuropePMC] Empty/503 response for '%s' — trying PubMed E-Utilities fallback", molecule_name)
+        return await self._fallback_pubmed(clean_name)
+
+    async def _fallback_pubmed(self, clean_name: str) -> dict:
+        """Fallback to NIH PubMed E-Utilities if Europe PMC returns 503/timeout."""
+        esearch_url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
+        esummary_url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
+        try:
+            search_res = await self._get(
+                esearch_url,
+                params={
+                    "db": "pubmed",
+                    "term": f"{clean_name}[Title/Abstract]",
+                    "retmode": "json",
+                    "retmax": settings.EUROPEPMC_PAGE_SIZE,
+                    "sort": "relevance",
+                },
+            )
+            esearch = search_res.get("esearchresult", {})
+            id_list = esearch.get("idlist", [])
+            hit_count = int(esearch.get("count", len(id_list))) if id_list else 0
+            if not id_list:
+                return {}
+
+            sum_res = await self._get(
+                esummary_url,
+                params={"db": "pubmed", "id": ",".join(id_list), "retmode": "json"},
+            )
+            sum_data = sum_res.get("result", {})
+            papers = []
+            for pmid in id_list:
+                item = sum_data.get(str(pmid))
+                if not isinstance(item, dict):
+                    continue
+                authors = ", ".join(a.get("name", "") for a in item.get("authors", [])[:3] if a.get("name"))
+                pub_date = item.get("pubdate", "")
+                pub_year = pub_date[:4] if pub_date and pub_date[:4].isdigit() else None
+                papers.append({
+                    "pmid": str(pmid),
+                    "title": item.get("title", "Untitled Publication"),
+                    "journalTitle": item.get("fulljournalname") or item.get("source") or "PubMed",
+                    "pubYear": pub_year,
+                    "authorString": authors or "PubMed Authors",
+                    "citedByCount": 0,
+                    "abstractText": None,
+                })
+            if papers:
+                logger.info("[PubMed Fallback] '%s' → %d total papers, %d returned", clean_name, hit_count, len(papers))
+                return {"hitCount": hit_count, "resultList": {"result": papers}}
+        except Exception as exc:
+            logger.warning("[PubMed Fallback] Failed for '%s': %s", clean_name, exc)
+        return {}

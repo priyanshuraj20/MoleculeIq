@@ -49,8 +49,8 @@ class MarketRepository:
                 if s not in search_keys:
                     search_keys.append(s)
 
-        # 1. Live openFDA Drugs@FDA API (verified regulatory/competitor signals only — no fake revenue)
-        fda_rows = self._fetch_openfda_market_signals(molecule_name)
+        # 1. Live openFDA Drugs@FDA API (tries canonical name + synonyms like Paracetamol -> Acetaminophen)
+        fda_rows = self._fetch_openfda_market_signals(molecule_name, search_keys)
         if fda_rows:
             for row in fda_rows:
                 domain.data_points.append(self._map_row(row))
@@ -74,44 +74,48 @@ class MarketRepository:
 
         return domain
 
-    def _fetch_openfda_market_signals(self, molecule_name: str) -> list[dict]:
+    def _fetch_openfda_market_signals(self, molecule_name: str, search_keys: list[str] | None = None) -> list[dict]:
         """Fetch real FDA-approved drug applications and sponsor counts from openFDA (no estimated revenue)."""
-        clean_name = molecule_name.strip().replace('"', '')
+        candidates = search_keys or [molecule_name]
         try:
-            with httpx.Client(timeout=5.0) as client:
-                resp = client.get(
-                    "https://api.fda.gov/drug/drugsfda.json",
-                    params={"search": f'openfda.generic_name:"{clean_name}"', "limit": 10},
-                )
-                if resp.status_code != 200:
-                    return []
-                payload = resp.json()
-                results = payload.get("results", [])
-                if not results:
-                    return []
+            with httpx.Client(timeout=7.0) as client:
+                for key in candidates[:4]:
+                    clean_name = key.strip().replace('"', '')
+                    if not clean_name:
+                        continue
+                    resp = client.get(
+                        "https://api.fda.gov/drug/drugsfda.json",
+                        params={"search": f'openfda.generic_name:"{clean_name}"', "limit": 10},
+                    )
+                    if resp.status_code != 200:
+                        continue
+                    payload = resp.json()
+                    results = payload.get("results", [])
+                    if not results:
+                        continue
 
-                total_approvals = payload.get("meta", {}).get("results", {}).get("total", len(results))
-                sponsors = {r.get("sponsor_name") for r in results if r.get("sponsor_name")}
-                therapeutic_area = "Pharmaceutical / FDA Approved"
-                for r in results:
-                    epc = r.get("openfda", {}).get("pharm_class_epc")
-                    if epc and isinstance(epc, list):
-                        therapeutic_area = epc[0]
-                        break
+                    total_approvals = payload.get("meta", {}).get("results", {}).get("total", len(results))
+                    sponsors = {r.get("sponsor_name") for r in results if r.get("sponsor_name")}
+                    therapeutic_area = "Pharmaceutical / FDA Approved"
+                    for r in results:
+                        epc = r.get("openfda", {}).get("pharm_class_epc")
+                        if epc and isinstance(epc, list):
+                            therapeutic_area = epc[0]
+                            break
 
-                return [{
-                    "molecule_name": molecule_name.title(),
-                    "year": 2024,
-                    "region": "Global",
-                    "therapeutic_area": therapeutic_area,
-                    "market_size_usd_mn": None,
-                    "cagr_percent": None,
-                    "competitor_count": max(len(sponsors), int(total_approvals)),
-                    "data_source": "openFDA Drugs@FDA",
-                }]
+                    return [{
+                        "molecule_name": molecule_name.title(),
+                        "year": 2024,
+                        "region": "Global",
+                        "therapeutic_area": therapeutic_area,
+                        "market_size_usd_mn": None,
+                        "cagr_percent": None,
+                        "competitor_count": max(len(sponsors), int(total_approvals)),
+                        "data_source": "openFDA Drugs@FDA",
+                    }]
         except Exception as exc:
             logger.debug("MarketRepository: openFDA lookup skipped for '%s': %s", molecule_name, exc)
-            return []
+        return []
 
     def _get_fallback_market_rows(self, molecule_name: str, search_keys: list[str]) -> list[dict]:
         """Returns baseline market records for known real pharmaceutical compounds."""

@@ -300,14 +300,21 @@ class ScoringService:
 
         factors["cagr_points"] = cagr_pts
 
-        # Region / verified FDA market presence points
+        # Region / verified FDA regulatory presence points
         region_count = len(meta.market_regions) if is_real else 0
         region_pts = min(20.0, float(region_count * 5))
         factors["region_footprint_points"] = region_pts
         if region_count > 0:
             expl.append(f"Market Presence: Verified in {region_count} region(s) (+{region_pts:.0f}/20 pts)")
 
-        total = min(100.0, round(size_pts + cagr_pts + region_pts, 1))
+        # Verified FDA competitor/approval activity bonus (up to +20 pts when real openFDA data is present)
+        competitor_count = max((dp.competitor_count for dp in context.market.data_points), default=0) if (is_real and context.market) else 0
+        fda_pts = min(20.0, float(competitor_count * 2)) if competitor_count > 0 else 0.0
+        factors["fda_regulatory_points"] = fda_pts
+        if fda_pts > 0:
+            expl.append(f"FDA Regulatory Presence: {competitor_count} approved sponsor/application signal(s) (+{fda_pts:.0f}/20 pts)")
+
+        total = min(100.0, round(size_pts + cagr_pts + region_pts + fda_pts, 1))
         return total, factors, expl
 
     def _score_clinical(self, context: ResearchContext) -> Tuple[float, dict, list]:

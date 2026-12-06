@@ -141,9 +141,13 @@ export default function OpportunityCard({ score, metadata, isLoading }) {
                     <span className="text-[10px] font-medium px-1.5 py-0.2 rounded border bg-amber-50 text-amber-700 border-amber-200">
                       Excluded (Simulated)
                     </span>
+                  ) : provenance === 'unavailable' ? (
+                    <span className="text-[10px] font-medium px-1.5 py-0.2 rounded border bg-slate-100 text-slate-600 border-slate-200">
+                      Unavailable
+                    </span>
                   ) : (
                     <span className="text-[10px] font-medium px-1.5 py-0.2 rounded border bg-teal-50 text-teal-700 border-teal-200">
-                      Weight: {weight ? `${weight}%` : 'Verified'}
+                      Weight: {weight != null ? `${weight}%` : 'Verified'}
                     </span>
                   )}
                 </div>
