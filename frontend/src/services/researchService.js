@@ -136,7 +136,7 @@ export function streamResearch(moleculeName, onStatusUpdate, onComplete, onError
         const healthRes = await fetch(`${API_CONFIG.baseURL}/health`);
         if (healthRes.ok) {
           if (!getAuthToken()) {
-            onError('Authentication required. Please sign in with Google and try again.');
+            onError('Authentication required. Please sign in and try again.');
           } else {
             onError('Session expired or research stream interrupted. Please sign in again or retry.');
           }

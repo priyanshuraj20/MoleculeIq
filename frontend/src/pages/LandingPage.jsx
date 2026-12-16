@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, ArrowRight, Shield } from 'lucide-react';
 import MoleculeIQLogo from '../components/MoleculeIQLogo';
 import { useAuth } from '../auth/useAuth';
-import GoogleLoginButton from '../auth/GoogleLoginButton';
+import AuthButton from '../auth/AuthButton';
 
 const EXAMPLE_MOLECULES = ['Metformin', 'Ibuprofen', 'Pembrolizumab', 'Semaglutide'];
 
@@ -63,17 +63,17 @@ export default function LandingPage() {
           <div className="max-w-md mx-auto p-6 bg-white border rounded-xl shadow-sm space-y-4" style={{ borderColor: 'var(--color-border)' }}>
             <div className="flex items-center justify-center gap-2 text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
               <Shield className="w-4 h-4" style={{ color: 'var(--color-blue)' }} />
-              Sign in with Google to start research
+              Sign in to start research
             </div>
             <p className="text-xs" style={{ color: 'var(--color-text-faint)' }}>
               Access AI research pipelines, opportunity scores, and executive PDF reports.
             </p>
             <div className="flex justify-center pt-1">
-              <GoogleLoginButton />
+              <AuthButton label="Sign In / Register" />
             </div>
             {authHint && (
               <p className="text-xs font-medium text-amber-600">
-                Please sign in with Google first to run molecule research.
+                Please sign in first to run molecule research.
               </p>
             )}
           </div>

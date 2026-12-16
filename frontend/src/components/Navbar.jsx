@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import MoleculeIQLogo from './MoleculeIQLogo';
 import BackButton from './BackButton';
 import { useAuth } from '../auth/useAuth';
-import GoogleLoginButton from '../auth/GoogleLoginButton';
+import AuthButton from '../auth/AuthButton';
 import { LogOut, ChevronDown, Home, FlaskConical, Pill } from 'lucide-react';
 
 export default function Navbar() {
@@ -103,7 +103,7 @@ export default function Navbar() {
         <div className="flex items-center gap-2.5 shrink-0">
           {!isHome && <BackButton />}
           {!isAuthenticated ? (
-            <GoogleLoginButton />
+            <AuthButton />
           ) : (
             <div className="relative" ref={dropdownRef}>
               {/* Profile Avatar Button */}

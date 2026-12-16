@@ -8,9 +8,28 @@ export const AuthContext = createContext({
   isLoading: true,
   isWakingServer: false,
   isAuthenticated: false,
-  loginWithGoogle: async () => {},
+  login: async () => {},
+  register: async () => {},
+  refreshAccessToken: async () => null,
   logout: async () => {},
 });
+
+function extractApiError(errorData, status, fallback) {
+  if (status === 502 || status === 503 || status === 504) {
+    return 'Backend server is starting up. Please wait a few seconds and try again.';
+  }
+  const detail = errorData?.detail;
+  if (typeof detail === 'string' && detail.trim()) {
+    return detail;
+  }
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail
+      .map((item) => item?.msg || '')
+      .filter(Boolean)
+      .join(', ') || fallback;
+  }
+  return fallback;
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -18,7 +37,51 @@ export function AuthProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isWakingServer, setIsWakingServer] = useState(false);
 
-  // Helper to fetch current user session from /api/auth/me
+  const persistSession = useCallback((data) => {
+    const { access_token, refresh_token, user: userData } = data;
+    if (access_token) {
+      setToken(access_token);
+      localStorage.setItem('access_token', access_token);
+    }
+    if (refresh_token) {
+      localStorage.setItem('refresh_token', refresh_token);
+    }
+    if (userData) {
+      setUser(userData);
+    }
+    return userData;
+  }, []);
+
+  const clearSession = useCallback(() => {
+    setUser(null);
+    setToken(null);
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+  }, []);
+
+  const refreshAccessToken = useCallback(async () => {
+    try {
+      const storedRefresh = localStorage.getItem('refresh_token');
+      const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ refresh_token: storedRefresh || null }),
+      });
+
+      if (!res.ok) {
+        clearSession();
+        return null;
+      }
+
+      const data = await res.json();
+      persistSession(data);
+      return data.access_token || null;
+    } catch {
+      return null;
+    }
+  }, [clearSession, persistSession]);
+
   const fetchCurrentUser = useCallback(async (jwtToken) => {
     try {
       const headers = { 'Content-Type': 'application/json' };
@@ -30,20 +93,24 @@ export function AuthProvider({ children }) {
       const res = await fetch(`${API_BASE_URL}/api/auth/me`, {
         method: 'GET',
         headers,
-        credentials: 'include', // Sends HttpOnly cookie
+        credentials: 'include',
       });
 
       if (res.ok) {
         const userData = await res.json();
         setUser(userData);
         return true;
-      } else {
-        // Cookie or token is invalid/expired
-        setUser(null);
-        setToken(null);
-        localStorage.removeItem('access_token');
-        return false;
       }
+
+      if (res.status === 401 && localStorage.getItem('refresh_token')) {
+        const refreshed = await refreshAccessToken();
+        if (refreshed) {
+          return true;
+        }
+      }
+
+      clearSession();
+      return false;
     } catch (err) {
       console.error('Failed to verify user session:', err);
       setUser(null);
@@ -51,55 +118,42 @@ export function AuthProvider({ children }) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [clearSession, refreshAccessToken]);
 
-  // Check auth status once on mount (prevents race condition right after loginWithGoogle)
   useEffect(() => {
     const initialToken = localStorage.getItem('access_token');
     fetchCurrentUser(initialToken);
   }, [fetchCurrentUser]);
 
-  // Google Login exchange handler (waits gracefully if backend is cold-starting)
-  const loginWithGoogle = async (credential) => {
+  const submitAuthRequest = async (endpoint, bodyPayload, fallbackErr) => {
     setIsLoading(true);
     try {
-      const doLogin = () =>
-        fetch(`${API_BASE_URL}/api/auth/google`, {
+      const doRequest = () =>
+        fetch(`${API_BASE_URL}${endpoint}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ credential }),
+          body: JSON.stringify(bodyPayload),
         });
 
       let res;
       try {
-        res = await doLogin();
+        res = await doRequest();
       } catch {
-        // Backend may be waking up from sleep — ping /health and retry once
         setIsWakingServer(true);
         await fetch(`${API_BASE_URL}/health`).catch(() => {});
-        res = await doLogin();
+        res = await doRequest();
       } finally {
         setIsWakingServer(false);
       }
 
       if (!res.ok) {
-        if (res.status === 502 || res.status === 503 || res.status === 504) {
-          throw new Error('Backend server is starting up. Please wait a few seconds and try again.');
-        }
         const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.detail || 'Google authentication failed.');
+        throw new Error(extractApiError(errorData, res.status, fallbackErr));
       }
 
       const data = await res.json();
-      const { access_token, user: userData } = data;
-
-      if (access_token) {
-        setToken(access_token);
-        localStorage.setItem('access_token', access_token);
-      }
-      setUser(userData);
-      return userData;
+      return persistSession(data);
     } catch (err) {
       if (err?.name === 'TypeError') {
         throw new Error('Backend server is starting up. Please wait a moment and try again.');
@@ -110,7 +164,12 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Logout handler
+  const login = (email, password) =>
+    submitAuthRequest('/api/auth/login', { email, password }, 'Invalid email or password.');
+
+  const register = (name, email, password) =>
+    submitAuthRequest('/api/auth/register', { name, email, password }, 'Registration failed. Please try again.');
+
   const logout = async () => {
     setIsLoading(true);
     try {
@@ -119,9 +178,7 @@ export function AuthProvider({ children }) {
         credentials: 'include',
       }).catch(() => {});
     } finally {
-      setUser(null);
-      setToken(null);
-      localStorage.removeItem('access_token');
+      clearSession();
       setIsLoading(false);
     }
   };
@@ -132,7 +189,9 @@ export function AuthProvider({ children }) {
     isLoading,
     isWakingServer,
     isAuthenticated: Boolean(user),
-    loginWithGoogle,
+    login,
+    register,
+    refreshAccessToken,
     logout,
   };
 

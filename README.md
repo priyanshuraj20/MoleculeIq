@@ -31,7 +31,7 @@ MoleculeIQ is a multi-agent pharmaceutical intelligence platform that automates 
 ### 5. Interactive Dashboard & Caching
 - **React + Vite + Tailwind CSS UI:** Tabbed research workspace with live SSE timeline, repurposing cards, formulation suggestions, and cold-start `/health` wake-up handling.
 - **Upstash Redis Caching:** 24-hour TTL (`moleculeiq:report:{canonical}`) with transparent in-memory fallback.
-- **Authentication:** Google OAuth 2.0 verification with HS256 JWT (`HttpOnly` cookies + Bearer token) and user persistence in **Supabase PostgreSQL**.
+- **Authentication:** Email/password authentication (`PBKDF2-HMAC-SHA256`) with dual **HS256 JWT Access & Refresh tokens** (`HttpOnly` cookies + Bearer auto-refresh) and user persistence in **Supabase PostgreSQL** (with in-memory fallback).
 
 ---
 
@@ -39,7 +39,7 @@ MoleculeIQ is a multi-agent pharmaceutical intelligence platform that automates 
 
 ```mermaid
 flowchart TD
-    User["User (React + Vite SPA)"] -->|"Google OAuth 2.0"| Auth["POST /api/auth/google"]
+    User["User (React + Vite SPA)"] -->|"Email / Password"| Auth["POST /api/auth/login & /register"]
     Auth --> Supa["Supabase PostgreSQL (public.users)"]
     User -->|"Molecule or Brand Query"| Gate["Non-Pharmaceutical Gate & SynonymResolver"]
     Gate --> Cache{"Upstash Redis Cache Hit?"}
@@ -117,7 +117,7 @@ flowchart LR
 | **Backend** | Python, FastAPI, Uvicorn, LangGraph, Pydantic, httpx, ReportLab |
 | **Frontend** | React 19, Vite 8, Tailwind CSS v4, React Router, Axios, Lucide Icons |
 | **LLM & NLP** | Google Gemini REST API (`gemini-flash-lite-latest`) with deterministic fallbacks |
-| **Authentication** | Google OAuth 2.0 (`google-auth`, `@react-oauth/google`), PyJWT, HttpOnly Cookies |
+| **Authentication** | Email/Password (`PBKDF2-HMAC-SHA256`), PyJWT (Access + Refresh Tokens), HttpOnly Cookies |
 | **Database & Cache** | Supabase PostgreSQL (`public.users`), Upstash Redis (24h TTL + in-memory fallback) |
 | **External APIs** | ClinicalTrials.gov v2, Europe PMC, Open Targets GraphQL, ChEMBL, openFDA, PubChem |
 | **Streaming** | Server-Sent Events (SSE) |
@@ -137,7 +137,7 @@ MoleculeIQ/
 │   │   ├── main.py                     # FastAPI gateway, CORS, /health
 │   │   ├── agents/                     # Clinical, Literature, Market, Patent, Repurposing
 │   │   ├── api/                        # /research, /stream, /medical-suggestion
-│   │   ├── auth/                       # Google OAuth, JWT & dependencies
+│   │   ├── auth/                       # JWT access/refresh, PBKDF2 auth & dependencies
 │   │   ├── core/                       # Settings & environment configuration
 │   │   ├── domain/                     # Dataclass domain entities & AgentState
 │   │   ├── infrastructure/             # HTTP clients, Redis client, Supabase & API repositories
@@ -146,7 +146,7 @@ MoleculeIQ/
 │   └── requirements.txt
 └── frontend/
     ├── src/
-    │   ├── auth/                       # AuthContext, GoogleLoginButton, ProtectedRoute
+    │   ├── auth/                       # AuthContext, AuthButton, ProtectedRoute
     │   ├── components/                 # Overview, Opportunity, Repurposing, Timeline, Report UI
     │   ├── config/                     # API base URL & timeout configuration
     │   ├── hooks/                      # useResearch SSE lifecycle hook
@@ -167,9 +167,9 @@ DEBUG=True
 PORT=8000
 HOST=0.0.0.0
 CORS_ORIGINS=http://localhost:5173,http://localhost:3000
-GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
 JWT_SECRET_KEY=your-production-super-secret-jwt-key
-JWT_EXPIRE_MINUTES=10080
+JWT_ACCESS_EXPIRE_MINUTES=30
+JWT_REFRESH_EXPIRE_DAYS=7
 SUPABASE_URL=https://your-supabase-project.supabase.co
 SUPABASE_KEY=your-supabase-anon-key
 REDIS_URL=rediss://default:your-upstash-token@your-instance.upstash.io:6379
@@ -181,7 +181,6 @@ GEMINI_MODEL=gemini-flash-lite-latest
 ### Frontend (`frontend/.env`)
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8000
-VITE_GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
 ```
 
 ---
@@ -218,9 +217,11 @@ npm run dev
 | Method | Endpoint | Protection | Description |
 |---|---|---|---|
 | `GET` | `/health` | Public | Health check endpoint |
-| `POST` | `/api/auth/google` | Public | Verifies Google ID token & issues app JWT |
+| `POST` | `/api/auth/register` | Public | Registers user & issues access + refresh JWTs |
+| `POST` | `/api/auth/login` | Public | Verifies credentials & issues access + refresh JWTs |
+| `POST` | `/api/auth/refresh` | Refresh JWT | Rotates refresh token & issues new access JWT |
 | `GET` | `/api/auth/me` | JWT | Returns current authenticated user profile |
-| `POST` | `/api/auth/logout` | Public | Clears `access_token` HttpOnly cookie |
+| `POST` | `/api/auth/logout` | Public | Clears `access_token` & `refresh_token` cookies |
 | `POST` | `/api/research` | JWT | Executes parallel LangGraph pipeline for a molecule |
 | `GET` | `/api/v1/research/stream` | JWT | Streams real-time 5-agent progress via SSE |
 | `GET` | `/api/v1/medical-suggestion/` | JWT | Returns curated / Gemini formulation suggestions |

@@ -34,10 +34,10 @@ class Settings:
     ]
 
     # Authentication & JWT Configuration
-    GOOGLE_CLIENT_ID: str   = os.getenv("GOOGLE_CLIENT_ID", "")
-    JWT_SECRET_KEY: str     = os.getenv("JWT_SECRET_KEY", "moleculeiq_super_secret_jwt_key_2026_dev")
-    JWT_ALGORITHM: str      = os.getenv("JWT_ALGORITHM", "HS256")
-    JWT_EXPIRE_MINUTES: int = int(os.getenv("JWT_EXPIRE_MINUTES", "10080"))  # 7 days
+    JWT_SECRET_KEY: str          = os.getenv("JWT_SECRET_KEY", "moleculeiq_super_secret_jwt_key_2026_dev")
+    JWT_ALGORITHM: str           = os.getenv("JWT_ALGORITHM", "HS256")
+    JWT_ACCESS_EXPIRE_MINUTES: int = int(os.getenv("JWT_ACCESS_EXPIRE_MINUTES", "30"))
+    JWT_REFRESH_EXPIRE_DAYS: int   = int(os.getenv("JWT_REFRESH_EXPIRE_DAYS", "7"))
 
     # Upstash Redis Configuration (leave empty for high-speed in-memory cache)
     REDIS_URL: str = os.getenv("REDIS_URL", "")
