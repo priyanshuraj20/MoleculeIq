@@ -125,7 +125,7 @@ export function AuthProvider({ children }) {
     fetchCurrentUser(initialToken);
   }, [fetchCurrentUser]);
 
-  const submitAuthRequest = async (endpoint, bodyPayload, fallbackErr) => {
+  const submitAuthRequest = async (endpoint, bodyPayload, fallbackErr, shouldPersist = true) => {
     setIsLoading(true);
     try {
       const doRequest = () =>
@@ -153,7 +153,7 @@ export function AuthProvider({ children }) {
       }
 
       const data = await res.json();
-      return persistSession(data);
+      return shouldPersist ? persistSession(data) : data;
     } catch (err) {
       if (err?.name === 'TypeError') {
         throw new Error('Backend server is starting up. Please wait a moment and try again.');
@@ -165,10 +165,10 @@ export function AuthProvider({ children }) {
   };
 
   const login = (email, password) =>
-    submitAuthRequest('/api/auth/login', { email, password }, 'Invalid email or password.');
+    submitAuthRequest('/api/auth/login', { email, password }, 'Invalid email or password.', true);
 
   const register = (name, email, password) =>
-    submitAuthRequest('/api/auth/register', { name, email, password }, 'Registration failed. Please try again.');
+    submitAuthRequest('/api/auth/register', { name, email, password }, 'Registration failed. Please try again.', false);
 
   const logout = async () => {
     setIsLoading(true);

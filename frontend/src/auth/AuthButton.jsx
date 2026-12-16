@@ -13,15 +13,18 @@ export default function AuthButton({ label = 'Sign In', fullWidth = false, onSuc
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
 
   const resetForm = (nextMode = 'login') => {
     setMode(nextMode);
     setErrorMsg(null);
+    setSuccessMsg(null);
     setPassword('');
   };
 
   const handleOpen = () => {
     setErrorMsg(null);
+    setSuccessMsg(null);
     setIsOpen(true);
   };
 
@@ -29,19 +32,26 @@ export default function AuthButton({ label = 'Sign In', fullWidth = false, onSuc
     if (isSubmitting) return;
     setIsOpen(false);
     setErrorMsg(null);
+    setSuccessMsg(null);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSuccessMsg(null);
     setIsSubmitting(true);
 
     try {
       if (mode === 'register') {
-        await register(name, email, password);
-      } else {
-        await login(email, password);
+        const res = await register(name, email, password);
+        setName('');
+        setPassword('');
+        setMode('login');
+        setSuccessMsg(res?.message || 'Account created successfully! Please sign in.');
+        return;
       }
+
+      await login(email, password);
       setIsOpen(false);
       setName('');
       setEmail('');
@@ -128,6 +138,12 @@ export default function AuthButton({ label = 'Sign In', fullWidth = false, onSuc
                   Create Account
                 </button>
               </div>
+
+              {successMsg && (
+                <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-700">
+                  {successMsg}
+                </div>
+              )}
 
               {errorMsg && (
                 <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs font-medium text-red-700">

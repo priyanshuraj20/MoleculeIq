@@ -57,6 +57,12 @@ class UserResponse(BaseModel):
     last_login_at: Optional[str] = None
 
 
+class RegisterResponse(BaseModel):
+    """Response returned after successful registration (without issuing auth tokens)."""
+    message: str
+    user: UserResponse
+
+
 class TokenResponse(BaseModel):
     """Authentication response payload containing JWT access & refresh tokens and user profile."""
     access_token: str

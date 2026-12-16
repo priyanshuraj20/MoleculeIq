@@ -13,6 +13,7 @@ from app.auth.schemas import (
     LoginRequest,
     RefreshTokenRequest,
     RegisterRequest,
+    RegisterResponse,
     TokenResponse,
     UserResponse,
 )
@@ -87,20 +88,30 @@ def _issue_token_pair(user: dict, response: Response) -> TokenResponse:
 
 @auth_router.post(
     "/register",
-    response_model=TokenResponse,
+    response_model=RegisterResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a new user account",
-    description="Creates a new user with hashed password and issues JWT access & refresh tokens."
+    description="Creates a new user with hashed password. User must sign in separately to obtain JWT tokens."
 )
-async def register(payload: RegisterRequest, response: Response):
-    """Register a new user account and issue access + refresh tokens."""
+async def register(payload: RegisterRequest):
+    """Register a new user account without auto-logging in."""
     user = auth_service.register_user(
         name=payload.name,
         email=payload.email,
         password=payload.password,
     )
     logger.info("Registered new user email=%s", user["email"])
-    return _issue_token_pair(user, response)
+    return RegisterResponse(
+        message="Account created successfully. Please sign in.",
+        user=UserResponse(
+            id=str(user["id"]),
+            name=user["name"],
+            email=user["email"],
+            picture=user.get("picture"),
+            created_at=str(user.get("created_at")) if user.get("created_at") else None,
+            last_login_at=str(user.get("last_login_at")) if user.get("last_login_at") else None,
+        ),
+    )
 
 
 @auth_router.post(
