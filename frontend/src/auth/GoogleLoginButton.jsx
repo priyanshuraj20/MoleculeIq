@@ -4,9 +4,14 @@ import { useAuth } from './useAuth';
 import { Loader2 } from 'lucide-react';
 
 export default function GoogleLoginButton({ onSuccessCallback }) {
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
   const { loginWithGoogle, isWakingServer } = useAuth();
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+
+  if (!googleClientId) {
+    return null;
+  }
 
   const handleSuccess = async (credentialResponse) => {
     if (!credentialResponse?.credential) return;
