@@ -65,7 +65,7 @@ MoleculeIQ does not use a static medical dataset — all research data is fetche
 
 ```mermaid
 flowchart TD
-    User["User"] -->|"Request"| Auth{"JWT Auth"}
+    User["User"] -->|"HTTP / SSE"| Auth{"JWT Auth"}
     Auth <--> DB[("Supabase")]
     Auth -->|"Invalid"| E401["401 Unauthorized"]
     Auth -->|"Valid"| Gate{"Drug Gate & Normalizer"}
@@ -74,7 +74,7 @@ flowchart TD
     Cache -->|"Hit"| Out["Response & Summarized Report"]
     Cache -->|"Miss"| Agents
 
-    subgraph Agents["Parallel 5-Agent Research Workflow"]
+    subgraph Agents["Parallel 5-Agent Research Workflow (SSE)"]
         direction TB
         A1["Clinical Agent"] <--> S1["ClinicalTrials.gov"]
         A2["Literature Agent"] <--> S2["Europe PMC"]
@@ -85,7 +85,7 @@ flowchart TD
 
     Agents --> Agg["Aggregation & 0-100 Scoring"]
     Agg --> Sum["Gemini / Rule-Based Summary"]
-    Sum --> Out["Response & Summarized Report (UI / PDF / JSON)"]
+    Sum -->|"SSE / PDF / JSON"| Out["Response & Summarized Report"]
 ```
 
 ---
