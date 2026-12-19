@@ -8,6 +8,11 @@ from typing import Optional
 from pydantic import BaseModel, Field, field_validator
 
 
+class GoogleAuthRequest(BaseModel):
+    """Payload received from frontend containing Google OAuth ID token credential."""
+    credential: str = Field(..., description="Google OAuth ID Token Credential string")
+
+
 class RegisterRequest(BaseModel):
     """Payload for registering a new user account."""
     name: str = Field(..., min_length=2, max_length=100, description="Full name")

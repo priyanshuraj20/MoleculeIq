@@ -10,6 +10,7 @@ from typing import Optional
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from app.core.config import settings
 from app.auth.schemas import (
+    GoogleAuthRequest,
     LoginRequest,
     RefreshTokenRequest,
     RegisterRequest,
@@ -84,6 +85,20 @@ def _issue_token_pair(user: dict, response: Response) -> TokenResponse:
         expires_in=access_max_age,
         user=user_model,
     )
+
+
+@auth_router.post(
+    "/google",
+    response_model=TokenResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Authenticate with Google OAuth ID Token",
+    description="Verifies Google ID token credential and issues JWT access & refresh tokens."
+)
+async def login_with_google(payload: GoogleAuthRequest, response: Response):
+    """Authenticate user using Google OAuth ID token and issue JWT access + refresh tokens."""
+    user = auth_service.authenticate_google_user(payload.credential)
+    logger.info("Authenticated user email=%s via Google OAuth", user["email"])
+    return _issue_token_pair(user, response)
 
 
 @auth_router.post(

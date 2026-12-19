@@ -13,6 +13,9 @@ import uuid
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional
 from fastapi import HTTPException, status
+from google.oauth2 import id_token
+from google.auth.transport import requests as google_requests
+from app.core.config import settings
 from app.infrastructure.database.user_repository import UserRepository
 
 logger = logging.getLogger(__name__)
@@ -183,3 +186,79 @@ class AuthService:
             if str(u.get("id")) == str(user_id):
                 return u
         return None
+
+    def verify_google_credential(self, credential: str) -> Dict[str, Any]:
+        """Verify Google OAuth ID Token credential and extract user profile."""
+        try:
+            transport = google_requests.Request()
+            audience = settings.GOOGLE_CLIENT_ID if settings.GOOGLE_CLIENT_ID else None
+            payload = id_token.verify_oauth2_token(
+                credential,
+                transport,
+                audience=audience,
+                clock_skew_in_seconds=10,
+            )
+            google_id = payload.get("sub")
+            email = payload.get("email")
+            name = payload.get("name") or (email.split("@")[0] if email else "User")
+            picture = payload.get("picture")
+            if not google_id or not email:
+                raise ValueError("Google ID token missing sub or email claims")
+            return {
+                "google_id": google_id,
+                "email": email.strip().lower(),
+                "name": name,
+                "picture": picture,
+            }
+        except ValueError as err:
+            logger.warning("Google ID token verification failed: %s", err)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=f"Google authentication failed: {str(err)}",
+            )
+        except Exception as err:
+            logger.error("Unexpected error verifying Google credential: %s", err, exc_info=True)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Could not verify Google ID token with identity provider.",
+            )
+
+    def authenticate_google_user(self, credential: str) -> Dict[str, Any]:
+        """Verify Google token and load/create user in Supabase (with in-memory fallback)."""
+        g_data = self.verify_google_credential(credential)
+        email = g_data["email"]
+        google_id = g_data["google_id"]
+        name = g_data["name"]
+        picture = g_data["picture"]
+
+        try:
+            user = self.user_repo.get_by_email(email)
+            if user:
+                updated = self.user_repo.update_last_login(str(user["id"]))
+                return updated or user
+            return self.user_repo.create_user(
+                name=name,
+                email=email,
+                password_hash="",
+                picture=picture,
+            )
+        except Exception as db_err:
+            logger.warning(
+                "Supabase unavailable during Google login (%s) — using verified Google profile for %s",
+                db_err, email,
+            )
+            existing = self._fallback_users.get(email)
+            if existing:
+                existing["last_login_at"] = datetime.now(timezone.utc).isoformat()
+                return existing
+            now_iso = datetime.now(timezone.utc).isoformat()
+            record = {
+                "id": google_id,
+                "name": name,
+                "email": email,
+                "picture": picture,
+                "created_at": now_iso,
+                "last_login_at": now_iso,
+            }
+            self._fallback_users[email] = record
+            return record

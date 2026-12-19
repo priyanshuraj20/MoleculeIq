@@ -115,7 +115,7 @@ flowchart LR
 | **Backend** | Python, FastAPI, Uvicorn, LangGraph, Pydantic, httpx, ReportLab |
 | **Frontend** | React 19, Vite 8, Tailwind CSS v4, React Router, Axios, Lucide Icons |
 | **LLM** | Google Gemini REST API (`gemini-flash-lite-latest`) with rule-based fallback |
-| **Auth** | Email/Password (`PBKDF2-HMAC-SHA256`), PyJWT (Access + Refresh Tokens), HttpOnly Cookies |
+| **Auth** | Google OAuth 2.0 (`google-auth`, `@react-oauth/google`), Email/Password (`PBKDF2`), PyJWT (Access + Refresh), HttpOnly Cookies |
 | **Cache & DB** | Upstash Redis (`24h` TTL + in-memory fallback), Supabase PostgreSQL (`public.users`) |
 
 ---
@@ -179,6 +179,7 @@ npm run dev
 ```env
 APP_ENV=development
 CORS_ORIGINS=http://localhost:5173
+GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
 JWT_SECRET_KEY=your-secret-key
 JWT_ACCESS_EXPIRE_MINUTES=30
 JWT_REFRESH_EXPIRE_DAYS=7
@@ -191,6 +192,7 @@ GEMINI_API_KEY=your-gemini-api-key
 **Frontend (`frontend/.env`):**
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8000
+VITE_GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
 ```
 
 ---
@@ -200,6 +202,7 @@ VITE_API_BASE_URL=http://127.0.0.1:8000
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
 | `GET` | `/health` | Public | Health check |
+| `POST` | `/api/auth/google` | Public | Verify Google ID token & issue access + refresh JWTs |
 | `POST` | `/api/auth/register` | Public | Create user account |
 | `POST` | `/api/auth/login` | Public | Sign in & issue access + refresh JWTs |
 | `POST` | `/api/auth/refresh` | Refresh JWT | Rotate refresh token & issue new access JWT |

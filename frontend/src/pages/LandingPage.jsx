@@ -4,6 +4,7 @@ import { Search, ArrowRight, Shield } from 'lucide-react';
 import MoleculeIQLogo from '../components/MoleculeIQLogo';
 import { useAuth } from '../auth/useAuth';
 import AuthButton from '../auth/AuthButton';
+import GoogleLoginButton from '../auth/GoogleLoginButton';
 
 const EXAMPLE_MOLECULES = ['Metformin', 'Ibuprofen', 'Pembrolizumab', 'Semaglutide'];
 
@@ -68,8 +69,14 @@ export default function LandingPage() {
             <p className="text-xs" style={{ color: 'var(--color-text-faint)' }}>
               Access AI research pipelines, opportunity scores, and executive PDF reports.
             </p>
-            <div className="flex justify-center pt-1">
-              <AuthButton label="Sign In / Register" />
+            <div className="flex flex-col items-center gap-2.5 pt-1">
+              <GoogleLoginButton />
+              <div className="flex items-center gap-2 w-full max-w-[240px]">
+                <div className="h-px flex-1 bg-slate-200" />
+                <span className="text-[11px] uppercase tracking-wider text-slate-400">or</span>
+                <div className="h-px flex-1 bg-slate-200" />
+              </div>
+              <AuthButton label="Sign In with Email" />
             </div>
             {authHint && (
               <p className="text-xs font-medium text-amber-600">

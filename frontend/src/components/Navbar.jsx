@@ -4,6 +4,7 @@ import MoleculeIQLogo from './MoleculeIQLogo';
 import BackButton from './BackButton';
 import { useAuth } from '../auth/useAuth';
 import AuthButton from '../auth/AuthButton';
+import GoogleLoginButton from '../auth/GoogleLoginButton';
 import { LogOut, ChevronDown, Home, FlaskConical, Pill } from 'lucide-react';
 
 export default function Navbar() {
@@ -103,7 +104,12 @@ export default function Navbar() {
         <div className="flex items-center gap-2.5 shrink-0">
           {!isHome && <BackButton />}
           {!isAuthenticated ? (
-            <AuthButton />
+            <div className="flex items-center gap-2">
+              <div className="hidden md:block">
+                <GoogleLoginButton />
+              </div>
+              <AuthButton label="Sign In" />
+            </div>
           ) : (
             <div className="relative" ref={dropdownRef}>
               {/* Profile Avatar Button */}

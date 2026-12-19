@@ -8,6 +8,7 @@ export const AuthContext = createContext({
   isLoading: true,
   isWakingServer: false,
   isAuthenticated: false,
+  loginWithGoogle: async () => {},
   login: async () => {},
   register: async () => {},
   refreshAccessToken: async () => null,
@@ -164,6 +165,9 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const loginWithGoogle = (credential) =>
+    submitAuthRequest('/api/auth/google', { credential }, 'Google authentication failed.', true);
+
   const login = (email, password) =>
     submitAuthRequest('/api/auth/login', { email, password }, 'Invalid email or password.', true);
 
@@ -189,6 +193,7 @@ export function AuthProvider({ children }) {
     isLoading,
     isWakingServer,
     isAuthenticated: Boolean(user),
+    loginWithGoogle,
     login,
     register,
     refreshAccessToken,
