@@ -180,6 +180,7 @@ async def generate_research_stream(molecule_name: str) -> AsyncGenerator[str, No
                         "message": f"Clinical agent warning: {err}" if err else f"Clinical analysis complete ({trials_count} trials mapped)",
                         "trials_found": trials_count,
                         "total_found": state.clinical_trials.total_found if state.clinical_trials else 0,
+                        "provenance": getattr(state.clinical_trials, "provenance", "real") if trials_count > 0 else "unavailable",
                     })
                 elif step_name == "literature":
                     if sub_res:
@@ -192,6 +193,7 @@ async def generate_research_stream(molecule_name: str) -> AsyncGenerator[str, No
                         "message": f"Literature analysis complete ({pubs_count} papers mapped)",
                         "papers_found": pubs_count,
                         "total_found": state.literature.total_found if state.literature else 0,
+                        "provenance": getattr(state.literature, "provenance", "real") if pubs_count > 0 else "unavailable",
                     })
                 elif step_name == "market":
                     if sub_res:
@@ -204,6 +206,7 @@ async def generate_research_stream(molecule_name: str) -> AsyncGenerator[str, No
                         "message": "Market analysis complete",
                         "points_found": points_count,
                         "global_size_usd_mn": state.market.global_market_size_usd_mn if state.market else None,
+                        "provenance": getattr(state.market, "provenance", "unavailable") if state.market else "unavailable",
                     })
                 elif step_name == "patent":
                     if sub_res:
@@ -216,6 +219,7 @@ async def generate_research_stream(molecule_name: str) -> AsyncGenerator[str, No
                         "message": f"Patent analysis complete ({patents_count} patents mapped)",
                         "records_found": patents_count,
                         "fto_summary": state.patent.fto_summary if state.patent else "N/A",
+                        "provenance": getattr(state.patent, "provenance", "real") if patents_count > 0 else "unavailable",
                     })
                 elif step_name == "repurposing":
                     if sub_res:
@@ -227,7 +231,7 @@ async def generate_research_stream(molecule_name: str) -> AsyncGenerator[str, No
                         "status": "completed",
                         "message": f"Repurposing discovery complete ({candidates_count} candidate indications identified)",
                         "candidates_found": candidates_count,
-                        "provenance": "real",
+                        "provenance": "real" if candidates_count > 0 else "unavailable",
                     })
 
         # Step 5: Research Aggregation Service

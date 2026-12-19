@@ -178,7 +178,7 @@ function PipelineStep({ label, done, visible, provenance = 'real' }) {
       color: '#b45309',
     };
   } else if (provenance === 'unavailable') {
-    badgeText = 'Unavailable';
+    badgeText = 'No Data';
     badgeStyle = {
       backgroundColor: '#f3f4f6',
       borderColor: '#e5e7eb',
@@ -191,7 +191,14 @@ function PipelineStep({ label, done, visible, provenance = 'real' }) {
       {done ? (
         <CheckCircle2
           className="w-4 h-4 shrink-0"
-          style={{ color: provenance === 'simulated' ? '#f59e0b' : 'var(--color-teal)' }}
+          style={{
+            color:
+              provenance === 'simulated'
+                ? '#f59e0b'
+                : provenance === 'unavailable'
+                  ? '#9ca3af'
+                  : 'var(--color-teal)',
+          }}
         />
       ) : (
         <Loader2 className="w-4 h-4 shrink-0 animate-spin" style={{ color: 'var(--color-blue)' }} />
@@ -232,7 +239,7 @@ export default function ResearchPage() {
     setTimeout(() => setCopiedNctId(null), 2000);
   };
 
-  const { status, statusMessage, lastEvent, completedEvents, data, errorMessage, runResearch } = useResearch();
+  const { status, statusMessage, lastEvent, completedEvents, eventMeta, data, errorMessage, runResearch } = useResearch();
   const resultsRef = useRef(null);
 
   const handleTabChange = (newTab) => {
@@ -474,26 +481,31 @@ export default function ResearchPage() {
                       label="Clinical Trials (ClinicalTrials.gov v2)"
                       done={isClinicalDone}
                       visible={true}
+                      provenance={eventMeta?.clinical_completed?.provenance || 'unavailable'}
                     />
                     <PipelineStep
                       label="Scientific Literature (Europe PMC)"
                       done={isLiteratureDone}
                       visible={true}
+                      provenance={eventMeta?.literature_completed?.provenance || 'unavailable'}
                     />
                     <PipelineStep
                       label="Regulatory Market Signals (openFDA)"
                       done={isMarketDone}
                       visible={true}
+                      provenance={eventMeta?.market_completed?.provenance || 'unavailable'}
                     />
                     <PipelineStep
                       label="Patent Registry (PubChem / WIPO)"
                       done={isPatentDone}
                       visible={true}
+                      provenance={eventMeta?.patent_completed?.provenance || 'unavailable'}
                     />
                     <PipelineStep
                       label="Drug Repurposing (Open Targets + ChEMBL)"
                       done={isRepurposingDone}
                       visible={true}
+                      provenance={eventMeta?.repurposing_completed?.provenance || 'unavailable'}
                     />
                   </div>
 

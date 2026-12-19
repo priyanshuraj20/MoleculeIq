@@ -103,9 +103,15 @@ export function streamResearch(moleculeName, onStatusUpdate, onComplete, onError
     es = new EventSource(url, { withCredentials: true });
 
     progressEvents.forEach((eventName) => {
-      es.addEventListener(eventName, () => {
-        const msg = SSE_STATUS_MESSAGES[eventName] ?? eventName;
-        onStatusUpdate(msg, eventName);
+      es.addEventListener(eventName, (e) => {
+        let payload = null;
+        try {
+          payload = e?.data ? JSON.parse(e.data) : null;
+        } catch {
+          payload = null;
+        }
+        const msg = payload?.message || SSE_STATUS_MESSAGES[eventName] || eventName;
+        onStatusUpdate(msg, eventName, payload);
       });
     });
 

@@ -11,6 +11,7 @@ export function useResearch() {
   const [statusMessage, setStatusMessage]     = useState('');
   const [lastEvent, setLastEvent]             = useState('');
   const [completedEvents, setCompletedEvents] = useState({});
+  const [eventMeta, setEventMeta]             = useState({});
   const [data, setData]                       = useState(null);
   const [errorMessage, setErrorMessage]       = useState('');
 
@@ -25,6 +26,7 @@ export function useResearch() {
     setStatusMessage('');
     setLastEvent('');
     setCompletedEvents({});
+    setEventMeta({});
     setData(null);
     setErrorMessage('');
   }, []);
@@ -41,17 +43,21 @@ export function useResearch() {
     setStatusMessage('Initializing parallel research pipeline…');
     setLastEvent('research_started');
     setCompletedEvents({});
+    setEventMeta({});
     setData(null);
     setErrorMessage('');
 
     const es = streamResearch(
       moleculeName.trim(),
-      (message, eventName) => {
+      (message, eventName, payload) => {
         setStatusMessage(message);
         if (eventName) {
           setLastEvent(eventName);
           if (eventName.endsWith('_completed')) {
             setCompletedEvents((prev) => (prev[eventName] ? prev : { ...prev, [eventName]: true }));
+            if (payload) {
+              setEventMeta((prev) => ({ ...prev, [eventName]: payload }));
+            }
           }
         }
       },
@@ -91,5 +97,5 @@ export function useResearch() {
     };
   }, []);
 
-  return { status, statusMessage, lastEvent, completedEvents, data, errorMessage, runResearch, reset };
+  return { status, statusMessage, lastEvent, completedEvents, eventMeta, data, errorMessage, runResearch, reset };
 }
