@@ -65,29 +65,27 @@ MoleculeIQ does not use a static medical dataset — all research data is fetche
 
 ```mermaid
 flowchart TD
-    User["User (React + Vite SPA)"] -->|"Email / Password (JWT)"| Auth["/api/auth/login & /register"]
-    Auth --> DB["Supabase PostgreSQL (public.users)"]
+    User["User"] -->|"Request"| Auth{"JWT Auth"}
+    Auth <--> DB[("Supabase")]
+    Auth -->|"Invalid"| E401["401 Unauthorized"]
+    Auth -->|"Valid"| Gate{"Drug Gate & Normalizer"}
+    Gate -->|"Non-Drug"| E400["400 Rejected"]
+    Gate -->|"Valid Molecule"| Cache{"Redis Cache"}
+    Cache -->|"Hit"| Out["Response & Summarized Report"]
+    Cache -->|"Miss"| Agents
 
-    User -->|"Molecule or Brand Query"| Gate["Non-Pharma Gate & SynonymResolver"]
-    Gate --> Cache{"Upstash Redis Hit? (24h TTL)"}
-    Cache -->|"Yes"| Done["Return Cached Dossier"]
-    Cache -->|"No"| Orch["Parallel 5-Agent Fan-Out (LangGraph / asyncio SSE)"]
+    subgraph Agents["Parallel 5-Agent Research Workflow"]
+        direction TB
+        A1["Clinical Agent"] <--> S1["ClinicalTrials.gov"]
+        A2["Literature Agent"] <--> S2["Europe PMC"]
+        A3["Market Agent"] <--> S3["openFDA"]
+        A4["Patent Agent"] <--> S4["PubChem Patents"]
+        A5["Repurposing Agent"] <--> S5["Open Targets & ChEMBL"]
+    end
 
-    Orch --> A1["ClinicalTrialsAgent"]
-    Orch --> A2["LiteratureAgent"]
-    Orch --> A3["MarketAgent"]
-    Orch --> A4["PatentAgent"]
-    Orch --> A5["RepurposingAgent"]
-
-    A1 --> S1["ClinicalTrials.gov v2"]
-    A2 --> S2["Europe PMC REST"]
-    A3 --> S3["openFDA Drugs@FDA"]
-    A4 --> S4["PubChem Patents"]
-    A5 --> S5["Open Targets + ChEMBL"]
-
-    A1 & A2 & A3 & A4 & A5 --> Agg["Aggregation & Deterministic Scoring (0-100)"]
-    Agg --> Rep["Gemini Flash / Rule-Based Fallback"]
-    Rep --> Out["React Dashboard + ReportLab PDF / JSON"]
+    Agents --> Agg["Aggregation & 0-100 Scoring"]
+    Agg --> Sum["Gemini / Rule-Based Summary"]
+    Sum --> Out["Response & Summarized Report (UI / PDF / JSON)"]
 ```
 
 ---
