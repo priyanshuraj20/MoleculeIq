@@ -25,13 +25,13 @@ Evaluating a single drug molecule for R&D or repurposing requires manually check
 
 All research data is fetched live from public biomedical and regulatory APIs (no static dataset):
 
-| Agent Name | What It Does | Data Source |
-|---|---|---|
-| **`ClinicalTrialsAgent`** | Tracks active/completed trials, study phases (1–4), conditions, and lead sponsors | **ClinicalTrials.gov API v2** |
-| **`LiteratureAgent`** | Mines peer-reviewed publications, recent studies, and high-citation impact papers | **Europe PMC REST API** |
-| **`MarketAgent`** | Checks FDA-approved applications, sponsors, and therapeutic classes (`simulated` baselines excluded from verified score) | **openFDA Drugs@FDA** |
-| **`PatentAgent`** | Retrieves patent filings across global jurisdictions for FTO checks (labeled `Expiry Unverified` unless legal expiry is confirmed) | **PubChem PUG-View Patents** (WIPO / USPTO / EPO) |
-| **`RepurposingAgent`** | Discovers novel candidate indications, filters out approved uses (`EFO`/`MONDO`), and attaches supporting NCT/PMID evidence | **Open Targets GraphQL**, **ChEMBL REST**, **ClinicalTrials.gov**, **Europe PMC**, **Google Gemini** |
+| Agent Name | Data Source |
+|---|---|
+| **`ClinicalTrialsAgent`** | ClinicalTrials.gov API v2 |
+| **`LiteratureAgent`** | Europe PMC REST API |
+| **`MarketAgent`** | openFDA Drugs@FDA |
+| **`PatentAgent`** | PubChem PUG-View Patents (WIPO / USPTO / EPO) |
+| **`RepurposingAgent`** | Open Targets GraphQL, ChEMBL REST, ClinicalTrials.gov, Europe PMC, Google Gemini |
 
 > **Note on Database:** There is no complex relational schema — Supabase PostgreSQL is only used for a single `public.users` table (user authentication), with an in-memory fallback if the database is unreachable.
 
