@@ -48,10 +48,15 @@ flowchart TD
     Gate -->|"Non-Drug"| E400["400 Rejected"]
     Gate -->|"Valid Molecule"| Cache{"Redis Cache"}
     Cache -->|"Hit"| Out["Response & Summarized Report"]
-    Cache -->|"Miss"| Agents
+    Cache -->|"Miss"| Orch["Parallel Orchestrator (SSE)"]
 
-    subgraph Agents["Parallel 5-Agent Research Workflow (SSE)"]
-        direction TB
+    Orch --> A1
+    Orch --> A2
+    Orch --> A3
+    Orch --> A4
+    Orch --> A5
+
+    subgraph Agents["5 Parallel Research Agents"]
         A1["Clinical Agent"] <--> S1["ClinicalTrials.gov"]
         A2["Literature Agent"] <--> S2["Europe PMC"]
         A3["Market Agent"] <--> S3["openFDA"]
