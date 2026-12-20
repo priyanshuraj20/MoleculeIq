@@ -31,7 +31,7 @@ All research data is fetched live from public biomedical and regulatory APIs (no
 | **`LiteratureAgent`** | Europe PMC REST API |
 | **`MarketAgent`** | openFDA Drugs@FDA |
 | **`PatentAgent`** | PubChem PUG-View Patents (WIPO / USPTO / EPO) |
-| **`RepurposingAgent`** | Open Targets GraphQL, ChEMBL REST, ClinicalTrials.gov, Europe PMC, Google Gemini |
+| **`RepurposingAgent`** | Open Targets Platform, ChEMBL REST, ClinicalTrials.gov, Europe PMC, Google Gemini |
 
 > **Note on Database:** There is no complex relational schema — Supabase PostgreSQL is only used for a single `public.users` table (user authentication), with an in-memory fallback if the database is unreachable.
 
