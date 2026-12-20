@@ -2,7 +2,7 @@
 
 **Multi-Agent Pharmaceutical Research & Drug Repurposing Platform**
 
-MoleculeIQ automates molecule due diligence by normalizing a drug or brand name, running 5 specialized research agents in parallel across public biomedical APIs, calculating an auditable 0–100 opportunity score, and exporting C-suite PDF/JSON reports.
+MoleculeIQ automates molecule due diligence by normalizing a drug or brand name, running 5 specialized research agents in parallel across public biomedical APIs, calculating a deterministic 0–100 opportunity score, and exporting C-suite PDF/JSON reports.
 
 ---
 
@@ -15,47 +15,23 @@ Evaluating a single drug molecule for R&D or repurposing requires manually check
 ## Solution
 
 - **4-Layer Drug Normalization & Gate:** Blocks non-drug inputs (*Water*, *Air*, *Sugar*) upfront, strips dosage suffixes (*Dolo650* → *Paracetamol*), resolves brand mappings via dictionary, PubChem, and openFDA, and falls back to Gemini only when needed.
-- **Parallel 5-Agent Execution:** Queries ClinicalTrials.gov, Europe PMC, openFDA, PubChem Patents, and Open Targets/ChEMBL concurrently with per-agent timeouts and live Server-Sent Events (SSE) progress.
-- **Provenance-Aware Deterministic Scoring (0–100):** Scores Market (`30%`), Clinical (`25%`), Patent/FTO (`25%`), and Literature (`20%`) using pure Python rules (zero LLM calls). Simulated or unavailable domains are excluded from the verified score and reflected in a Confidence Score (`0–100%`).
-- **Grounded Reports & Exports:** Uses Gemini Flash (`temperature=0.2`) with a deterministic rule-based fallback to generate 8-section executive summaries, plus in-memory ReportLab PDF and JSON exports.
+- **Parallel 5-Agent Execution:** Runs 5 specialized agents concurrently with per-agent error isolation, timeouts, and live Server-Sent Events (SSE) progress updates.
+- **Provenance-Aware Deterministic Scoring (0–100):** Scores Market (`30%`), Clinical (`25%`), Patent/FTO (`25%`), and Literature (`20%`) using pure Python rules (zero LLM calls), excluding simulated/unavailable data from verified scores.
+- **Grounded Summaries, Caching & Exports:** Caches results in Upstash Redis (`24h TTL` with in-memory fallback), generates executive summaries via Gemini Flash (with rule-based fallback), and exports ReportLab PDF and JSON dossiers on demand.
 
 ---
 
-## Impact
+## 5 Research Agents & Data Sources
 
-- **Faster Research:** Replaces 5 separate manual portal lookups with a single parallel pipeline and real-time SSE status tracking.
-- **Lower API & LLM Overhead:** Rejects invalid inputs before agents run and caches completed dossiers in Upstash Redis (`24-hour TTL`) to skip repeat calls.
-- **Transparent & Reproducible Scores:** Every point in the 0–100 score is logged with its exact rule and data source (`Verified`, `Simulated`, or `No Data`), preventing AI hallucinations in scoring.
-- **Graceful Degradation:** Continues operating even if Gemini, Upstash Redis, or Supabase is temporarily unavailable via built-in deterministic and in-memory fallbacks.
+All research data is fetched live from public biomedical and regulatory APIs (no static dataset):
 
----
-
-## Example: Searching `Dolo650`
-
-1. **Input & Normalization:** User enters `Dolo650`. Regex strips `650` → `Dolo` → dictionary maps it to **`Paracetamol`**.
-2. **Cache Check:** Checks Upstash Redis (`moleculeiq:report:paracetamol`). On cache miss, starts the 5-agent SSE stream.
-3. **Parallel Data Fetch:**
-   - **Clinical:** Fetches active/completed trials from ClinicalTrials.gov v2.
-   - **Literature:** Fetches peer-reviewed papers and citation counts from Europe PMC.
-   - **Market:** Checks FDA approvals and sponsors via openFDA Drugs@FDA.
-   - **Patents:** Fetches patent numbers from PubChem Patents (marked `Expiry Unverified` if legal expiry is unconfirmed).
-   - **Repurposing:** Queries Open Targets + ChEMBL for new disease candidates and attaches NCT/PMID evidence.
-4. **Output:** Displays the 0–100 Opportunity Score, Confidence breakdown, Repurposing cards, Formulation suggestions, and downloadable **PDF / JSON** dossiers.
-
----
-
-## Where the Data Comes From
-
-MoleculeIQ does not use a static medical dataset — all research data is fetched live from public APIs:
-
-| Domain | Source | Data Fetched | Provenance Rule |
-|---|---|---|---|
-| **Drug Normalization** | PubChem PUG-REST, openFDA, Gemini | Canonical generic name & synonyms | Local regex + dictionary first; Gemini only as last fallback |
-| **Clinical Trials** | ClinicalTrials.gov API v2 | Trial IDs (`NCT`), phases, status, sponsors | `Verified` when records > 0; `No Data` otherwise |
-| **Scientific Literature** | Europe PMC REST API | `PMID`/`DOI`, titles, journals, citation counts | `Verified` when papers > 0; `No Data` otherwise |
-| **Market Intelligence** | openFDA Drugs@FDA | Approved sponsors, applications, drug classes | `Verified` from openFDA; baseline estimates tagged `Simulated` and excluded from score |
-| **Patent Landscape** | PubChem Patents (WIPO / USPTO / EPO) | Patent IDs & jurisdictions | `Verified` IDs; labeled `Expiry Unverified` unless legal expiry is confirmed |
-| **Drug Repurposing** | Open Targets GraphQL + ChEMBL REST | Targets, MoA, candidate indications (`EFO`/`MONDO`) | Existing approved indications filtered out; backed by NCT/PMID links |
+| Agent Name | What It Does | Data Source |
+|---|---|---|
+| **`ClinicalTrialsAgent`** | Tracks active/completed trials, study phases (1–4), conditions, and lead sponsors | **ClinicalTrials.gov API v2** |
+| **`LiteratureAgent`** | Mines peer-reviewed publications, recent studies, and high-citation impact papers | **Europe PMC REST API** |
+| **`MarketAgent`** | Checks FDA-approved applications, sponsors, and therapeutic classes (`simulated` baselines excluded from verified score) | **openFDA Drugs@FDA** |
+| **`PatentAgent`** | Retrieves patent filings across global jurisdictions for FTO checks (labeled `Expiry Unverified` unless legal expiry is confirmed) | **PubChem PUG-View Patents** (WIPO / USPTO / EPO) |
+| **`RepurposingAgent`** | Discovers novel candidate indications, filters out approved uses (`EFO`/`MONDO`), and attaches supporting NCT/PMID evidence | **Open Targets GraphQL**, **ChEMBL REST**, **ClinicalTrials.gov**, **Europe PMC**, **Google Gemini** |
 
 > **Note on Database:** There is no complex relational schema — Supabase PostgreSQL is only used for a single `public.users` table (user authentication), with an in-memory fallback if the database is unreachable.
 
